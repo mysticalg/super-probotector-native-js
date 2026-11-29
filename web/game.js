@@ -1,10 +1,12 @@
 const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
+const stage3ScrollPreview = new URLSearchParams(location.search).get('preview') === 'stage3-scroll';
 
 const imageNames = [
   'title', 'stage1-background', 'stage1-foreground', 'player-frames',
-  'projectile-standard', 'stage2-mode7-map', 'stage2-start-marker', 'stage3-entry'
+  'projectile-standard', 'stage2-mode7-map', 'stage2-start-marker', 'stage3-entry', 'stage1-actors',
+  ...(stage3ScrollPreview ? ['stage3-background-0', 'stage3-foreground-0', 'stage3-background-1', 'stage3-foreground-1'] : [])
 ];
 const images = Object.fromEntries(imageNames.map(name => {
   const image = new Image();
@@ -14,6 +16,38 @@ const images = Object.fromEntries(imageNames.map(name => {
 let playerFrameMeta = {};
 let stage2Data = null;
 let weaponTables = null;
+let stage1Terrain = null;
+let stage1Physics = null;
+let stage1ActorMeta = null;
+let pendingStart = false;
+fetch('assets/stage1-terrain.json').then(r => r.json()).then(data => {
+  stage1Terrain = data;
+  if (pendingStart) start();
+});
+fetch('assets/stage1-actors.json').then(r => r.json()).then(data => stage1ActorMeta = data);
+let stage3Data = null;
+let stage3Sample = 0;
+const researchPanel = document.querySelector('#stage3-research');
+const researchStatus = document.querySelector('#stage3-status');
+function selectStage3Sample(index) {
+  if (!stage3Data) return;
+  stage3Sample = Math.max(0, Math.min(stage3Data.checks.length - 1, index));
+  const sample = stage3Data.checks[stage3Sample];
+  researchStatus.textContent = `Capture ${stage3Sample + 1}/${stage3Data.checks.length}: foreground ${sample.foregroundX}, background ${sample.backgroundX}. Rendering research only; captured animation phase. Collision and gameplay remain unfinished.`;
+  document.querySelector('#stage3-previous').disabled = stage3Sample === 0;
+  document.querySelector('#stage3-next').disabled = stage3Sample === stage3Data.checks.length - 1;
+}
+if (stage3ScrollPreview) {
+  researchPanel.hidden = false;
+  document.querySelector('#controls').textContent = 'Left/Right: previous/next checked capture | Home/End: first/last | F: fullscreen';
+  document.querySelector('#stage3-previous').onclick = () => selectStage3Sample(stage3Sample - 1);
+  document.querySelector('#stage3-next').onclick = () => selectStage3Sample(stage3Sample + 1);
+  fetch('assets/stage3-scroll.json').then(r => {
+    if (!r.ok) throw new Error('Stage 3 metadata unavailable');
+    return r.json();
+  }).then(data => { stage3Data = data; selectStage3Sample(0); })
+    .catch(() => researchStatus.textContent = 'Stage 3 preview could not load. Serve the web folder over HTTP and reload.');
+}
 fetch('assets/weapon-tables.json').then(r => r.json()).then(v => weaponTables = v);
 fetch('assets/player-frames.json').then(r => r.json()).then(v => playerFrameMeta = v);
 fetch('assets/stage2-mode7.json').then(r => r.json()).then(v => {
@@ -48,7 +82,7 @@ onkeydown = event => {
 };
 onkeyup = event => keys.delete(event.key.toLowerCase());
 
-let mode = new URLSearchParams(location.search).get('preview') === 'stage3-entry' ? 'stage3-preview' : 'title';
+let mode = stage3ScrollPreview ? 'stage3-scroll-preview' : new URLSearchParams(location.search).get('preview') === 'stage3-entry' ? 'stage3-preview' : 'title';
 let tick = 0;
 let scroll = 0;
 let frame = 0;
@@ -78,6 +112,9 @@ function baseVelocity(face, aim, moving) {
   return [fixed(t['8D93'][i], t['8E33'][i]), fixed(t['8D73'][i], t['8E13'][i])];
 }
 function start() {
+  if (!stage1Terrain) { pendingStart = true; return; }
+  pendingStart = false;
+  stage1Physics = new Stage1Physics(stage1Terrain);
   mode = 'play';
   scroll = 0;
   score = 0;
@@ -85,7 +122,7 @@ function start() {
   stage = 1;
   weapon = 0;
   wave = 0;
-  player = { x: 56, y: 199, vx: 0, vy: 0, ground: true, face: 1, invuln: 0, aim: 0 };
+  player = { x: 56, y: 200, vx: 0, vy: 0, ground: true, face: 1, invuln: 0, aim: 0 };
   shots = [];
   enemies = [];
 }
@@ -165,6 +202,14 @@ function update() {
   tick++;
   if (mode === 'stage3-preview') return;
   const pressed = key => keys.has(key) && !previous.has(key);
+  if (mode === 'stage3-scroll-preview') {
+    if (pressed('arrowright')) selectStage3Sample(stage3Sample + 1);
+    if (pressed('arrowleft')) selectStage3Sample(stage3Sample - 1);
+    if (pressed('home')) selectStage3Sample(0);
+    if (pressed('end')) selectStage3Sample((stage3Data?.checks.length || 1) - 1);
+    previous = new Set(keys);
+    return;
+  }
 
   if (mode === 'title') {
     if (pressed('arrowup')) menuChoice = (menuChoice + 3) % 4;
@@ -231,15 +276,23 @@ function update() {
     return;
   }
 
-  player.face = dx || player.face;
-  player.vx = dx * 1.5;
-  player.x = Math.max(12, Math.min(244, player.x + player.vx));
+  const movement = stage1Physics.step({ horizontal: dx, jump: keys.has('x'), down: dy > 0 });
+  const cameraDelta = movement.renderCamera - scroll;
+  scroll = movement.renderCamera;
+  for (const shot of shots) shot.x -= cameraDelta;
+  for (const enemy of enemies) {
+    enemy.x -= cameraDelta;
+    if (enemy.bullet) enemy.bullet.x -= cameraDelta;
+  }
+  Object.assign(player, { x: movement.x, worldX: movement.worldX, y: movement.y,
+    vx: movement.vx, vy: movement.vy, ground: movement.ground, face: movement.face });
   player.aim = dy;
-  if (player.ground && keys.has('x')) { player.vy = -6; player.ground = false; }
-  player.vy += 0.1875;
-  player.y += player.vy;
-  if (player.y >= 199) { player.y = 199; player.vy = 0; player.ground = true; }
-  if (dx > 0) scroll = Math.min(2600, scroll + 0.65);
+  if (movement.fallen) {
+    lives--;
+    if (lives <= 0) { mode = 'title'; previous = new Set(keys); return; }
+    stage1Physics.y = 80; stage1Physics.vy = 0; stage1Physics.grounded = false;
+    player.invuln = 100;
+  }
 
   if (fireCooldown > 0) fireCooldown--;
   if ((keys.has('z') || keys.has('b')) && fireCooldown === 0) {
@@ -256,13 +309,13 @@ function update() {
   if (tick % 100 === 0 && scroll < 2550) {
     wave++;
     const kind = wave % 3;
-    enemies.push({ kind, x: 258, y: kind === 1 ? 132 : 184, hp: kind === 2 ? 5 : 2, phase: tick, shot: tick + 65 });
+    enemies.push({ kind, x: 258, y: kind === 1 ? 96 : 200, hp: kind === 2 ? 5 : 2, phase: tick, shot: tick + 65 });
   }
   for (const enemy of enemies) {
     enemy.x -= enemy.kind === 0 ? 0.55 : enemy.kind === 1 ? 0.32 : 0.18;
-    if (enemy.kind === 1) enemy.y = 132 + Math.sin((tick - enemy.phase) / 13) * 24;
+    if (enemy.kind === 1) enemy.y = 96 + Math.sin((tick - enemy.phase) / 13) * 8;
     if (enemy.kind === 2) {
-      enemy.y = 184 + Math.sin((tick - enemy.phase) / 18) * 8;
+      enemy.y = 200;
       if (tick >= enemy.shot) { enemy.shot = tick + 90; enemy.bullet = { x: enemy.x - 8, y: enemy.y - 5 }; }
     }
     if (enemy.bullet) {
@@ -283,11 +336,12 @@ function update() {
   }
   enemies = enemies.filter(enemy => enemy.hp > 0 && enemy.x > -20);
   if (player.invuln) player.invuln--;
-  if (scroll >= 2599) { mode = 'stage-clear'; tick = 0; }
-  const pose = player.ground ? (dx ? [2, 4, 6, 4][(tick >> 3) % 4] : 0) : (player.vy < 0 ? 8 : 10);
+  // Stage clear must come from the end-boss defeat sequence. Distance alone
+  // is not a completion condition; the old 2,600px shortcut was incorrect.
+  const pose = player.ground ? (dx ? [0, 2, 4, 6, 8, 10][(tick >> 3) % 6] : 0) : [58, 59, 60, 61][(tick >> 1) % 4];
   frame = pose + (player.face < 0 ? 1 : 0);
-  if (dy > 0) frame = 14 + (player.face < 0 ? 1 : 0);
-  if (keys.has('shift')) weapon = (weapon + 1) % 4;
+  if (dy > 0 && player.ground) frame = 42 + (player.face < 0 ? 1 : 0);
+  if (pressed('shift')) weapon = (weapon + 1) % 4;
   previous = new Set(keys);
 }
 
@@ -311,25 +365,30 @@ function drawShots() {
 function drawStage1() {
   ctx.fillStyle = '#060812'; ctx.fillRect(0, 0, 256, 224);
   if (images['stage1-background'].complete) {
-    const width = images['stage1-background'].width, x = scroll % (width - 256);
+    const width = images['stage1-background'].width, x = Math.floor(scroll / 8) % (width - 256);
     ctx.drawImage(images['stage1-background'], x, 0, 256, 224, 0, 0, 256, 224);
-    if (x > 0) ctx.drawImage(images['stage1-background'], 0, 0, 256 - x, 224, 256 - x, 0, 256 - x, 224);
   }
   if (images['stage1-foreground'].complete) {
-    const width = images['stage1-foreground'].width, x = scroll % (width - 256);
+    const width = images['stage1-foreground'].width, x = Math.min(scroll, width - 256);
     ctx.drawImage(images['stage1-foreground'], x, 0, 256, 224, 0, 0, 256, 224);
-    if (x > 0) ctx.drawImage(images['stage1-foreground'], 0, 0, 256 - x, 224, 256 - x, 0, 256 - x, 224);
   }
   drawPlayerAt(player.x, player.y);
   drawShots();
-  ctx.fillStyle = '#d45c45';
   for (const enemy of enemies) {
-    ctx.fillStyle = enemy.kind === 2 ? '#d33' : enemy.kind === 1 ? '#b4d' : '#d45c45';
-    ctx.fillRect(enemy.x - 5, enemy.y - 8, 10, 14);
-    if (enemy.bullet) { ctx.fillStyle = '#f55'; ctx.fillRect(enemy.bullet.x, enemy.bullet.y, 4, 3); }
+    const type = enemy.kind === 2 ? 23 : enemy.kind === 1 ? 15 : 10;
+    drawOriginalActor(type, enemy.x, enemy.y, tick - enemy.phase);
+    if (enemy.bullet) drawOriginalActor(24, enemy.bullet.x, enemy.bullet.y, 0);
   }
   ctx.fillStyle = '#dce4ff'; ctx.font = '8px monospace';
   ctx.fillText(`1P SCORE ${String(score).padStart(6, '0')} REST ${lives} STAGE ${stage} W${weapon + 1}`, 7, 10);
+}
+function drawOriginalActor(type, x, y, age = 0) {
+  const paletteAttribute = { 10: 0x3600, 15: 0x3e00, 23: 0x2600, 24: 0x3e00 }[type];
+  const candidates = (stage1ActorMeta?.types[String(type)] || [])
+    .filter(key => paletteAttribute === undefined ? ((stage1ActorMeta.frames[key].attr >> 9) & 7) !== 1 : stage1ActorMeta.frames[key].attr === paletteAttribute);
+  if (!candidates.length || !images['stage1-actors'].naturalWidth) return;
+  const entry = stage1ActorMeta.frames[candidates[Math.floor(Math.max(0, age) / 8) % candidates.length]];
+  ctx.drawImage(images['stage1-actors'], entry.x, entry.y, 128, 128, x - 64, y - 64, 128, 128);
 }
 function drawStage2Select() {
   if (stage2Data) renderMode7(stage2Data);
@@ -362,6 +421,23 @@ function drawStage2() {
   ctx.fillText(`1P SCORE ${String(score).padStart(6, '0')} REST ${lives} STAGE 2`, 7, 10);
 }
 function draw() {
+  if (mode === 'stage3-scroll-preview') {
+    if (!stage3Data || ['background', 'foreground'].some(layer => [0, 1].some(priority => !images[`stage3-${layer}-${priority}`].naturalWidth))) {
+      ctx.fillStyle = '#060812'; ctx.fillRect(0, 0, 256, 224);
+      ctx.fillStyle = '#fff'; ctx.font = '8px monospace'; ctx.fillText('LOADING STAGE 3 RESEARCH', 28, 110);
+      return;
+    }
+    const sample = stage3Data.checks[stage3Sample];
+    ctx.fillStyle = `rgb(${stage3Data.backdrop.slice(0, 3).join(',')})`; ctx.fillRect(0, 0, 256, 224);
+    for (const priority of [0, 1]) {
+      const background = images[`stage3-background-${priority}`];
+      const bx = sample.backgroundX % 256;
+      ctx.drawImage(background, bx, sample.stripY, 256 - bx, 224, 0, 0, 256 - bx, 224);
+      if (bx) ctx.drawImage(background, 0, sample.stripY, bx, 224, 256 - bx, 0, bx, 224);
+      ctx.drawImage(images[`stage3-foreground-${priority}`], sample.foregroundX, sample.stripY, 256, 224, 0, 0, 256, 224);
+    }
+    return;
+  }
   if (mode === 'stage3-preview') {
     if (images['stage3-entry'].naturalWidth) ctx.drawImage(images['stage3-entry'], 0, 0);
     return;
@@ -386,6 +462,7 @@ window.render_game_to_text = () => JSON.stringify({
   projectiles: mode === 'stage2' ? stage2Shots.map(s => ({ x: Math.round(s.x), y: Math.round(s.y), velocity: [s.dx, s.dy] })) : shots.map(s => ({ x: Math.round(s.x), y: Math.round(s.y), velocity: [s.dx, s.dy] })),
   enemies: enemies.map(e => ({ kind: e.kind, x: Math.round(e.x), y: Math.round(e.y), hp: e.hp })), score, lives, weapon, stage2Choice,
   stage2World: mode === 'stage2' ? { x: Math.round(stage2World.x), y: Math.round(stage2World.y) } : null,
+  stage3Preview: mode === 'stage3-scroll-preview' ? { sample: stage3Sample, capture: stage3Data?.checks[stage3Sample] || null } : null,
   coordinateSystem: 'origin top-left, x right, y down'
 });
 loop();

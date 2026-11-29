@@ -1,0 +1,63 @@
+"""Decode observed Stage 1 actors from original metasprites, VRAM and CGRAM."""
+import argparse, hashlib, json
+from pathlib import Path
+from PIL import Image
+from extract import EXPECTED, ROOT, offset
+from build_assets import palette, tile, signed
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--rom', type=Path, required=True)
+    ap.add_argument('--scout', type=Path, required=True)
+    a = ap.parse_args()
+    rom = a.rom.read_bytes()
+    if len(rom) == 0x100200: rom = rom[512:]
+    if hashlib.sha256(rom).hexdigest() != EXPECTED: raise ValueError('Wrong ROM')
+    survey = json.loads((a.scout / 'scout.json').read_text())
+    decoded = []
+    for frame in survey['art']:
+        if frame['meta'] < 0x8000: continue
+        p = offset(0x060000 | frame['meta'])
+        count = rom[p]
+        if not 0 < count < 64: raise ValueError('Unexpected native metasprite length')
+        key = '-'.join(str(frame[k]) for k in ['type', 'meta', 'attr'])
+        vram = (a.scout / f'vram-{key}.bin').read_bytes()
+        cgram = (a.scout / f'cgram-{key}.bin').read_bytes()
+        colors = palette(cgram)
+        out = Image.new('RGBA', (128, 128))
+        parts = []
+        for i in range(count):
+            dx, dy, lo, hi = rom[p+1+i*4:p+5+i*4]
+            raw = lo | hi << 8
+            entry = raw | frame['attr']  # $00:EADF ORA $02,X
+            size = 16 if raw & 0x2000 else 8
+            base = 2 * (frame['ppu']['sprAdr1'] + (frame['ppu']['sprAdr2'] if entry & 256 else 0))
+            pal = colors[128+((entry >> 9) & 7)*16:144+((entry >> 9) & 7)*16]
+            part = Image.new('RGBA', (size, size))
+            number = entry & 255
+            for y in range(size // 8):
+                for x in range(size // 8):
+                    index = (number + x) % 16 + ((number // 16 + y) % 16) * 16
+                    part.alpha_composite(tile(vram[base:], index, pal), (x * 8, y * 8))
+            if entry & 0x4000: part = part.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            if entry & 0x8000: part = part.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+            out.alpha_composite(part, (64+signed(dx), 64+signed(dy)))
+            parts.append({'x': signed(dx), 'y': signed(dy), 'entry': entry, 'size': size})
+        if not out.getbbox(): continue
+        decoded.append((key, frame, out, parts, hashlib.sha256(vram).hexdigest(), hashlib.sha256(cgram).hexdigest()))
+    atlas = Image.new('RGBA', (1024, ((len(decoded) + 7) // 8) * 128))
+    meta = {'romSha256': EXPECTED, 'frames': {}, 'types': {}}
+    for i, (key, frame, image, parts, vsha, csha) in enumerate(decoded):
+        x, y = i % 8 * 128, i // 8 * 128
+        atlas.alpha_composite(image, (x, y))
+        meta['frames'][key] = {'x': x, 'y': y, 'type': frame['type'], 'metasprite': f"06:{frame['meta']:04X}",
+                               'attr': frame['attr'], 'parts': parts, 'firstObservedFrame': frame['frame'],
+                               'vramSha256': vsha, 'cgramSha256': csha}
+        meta['types'].setdefault(str(frame['type']), []).append(key)
+    atlas.save(ROOT / 'web/assets/stage1-actors.png')
+    (ROOT / 'web/assets/stage1-actors.json').write_text(json.dumps(meta, indent=2) + '\n')
+    print('Original actor frames:', len(decoded), 'types:', list(meta['types']))
+
+
+if __name__ == '__main__': main()

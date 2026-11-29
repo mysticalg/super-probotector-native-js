@@ -97,9 +97,9 @@ def main():
     paldata=b''.join(rom[o:o+32] for o in [0x400ac,0x400cc,0x40192,0x401b2,0x401d2,0x401f2,0x40212,0x40232,0x402f8,0x40318,0x403fc,0x4041c,0x4043c,0x40296,0x402b6,0x402d6])
     colors=palette(paldata);pals=[colors[i:i+16] for i in range(0,128,16)]
     tiles=b''.join(decompress(rom,p)[0] for p in [0x098000,0x09998e,0x09b32d,0x09cd49])
-    specs=[('foreground',0x0ad871,0x0ab064),('background',0x0ade6d,0x0acdbc)]
+    specs=[('foreground',0x0ad871,[0x0ab064,0x0acdbc]),('background',0x0ade6d,[0x0ac13b])]
     for name,mp,mt in specs:
-        im=map_pages(decompress(rom,mp)[0],decompress(rom,mt)[0],tiles,pals);im.save(assets/f'stage1-{name}.png')
+        im=map_pages(decompress(rom,mp)[0],b''.join(decompress(rom,p)[0] for p in mt),tiles,pals);im.save(assets/f'stage1-{name}.png')
         im.resize((im.width//4,64),Image.Resampling.NEAREST).save(assets/f'stage1-{name}-overview.png')
     # Player graphics are uploaded dynamically in six strips. $05:B2AF maps animation
     # IDs to six source offsets and the two region-specific robot metasprites.

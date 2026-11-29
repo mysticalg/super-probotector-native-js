@@ -88,3 +88,15 @@ Stage 3 decompression verification: a fresh setup run confirms graphics streams 
 Stage 3 metatile consumer trace: 1024 reads through $00:CB11 during entry and rightward movement confirm foreground map at WRAM $9000 with descriptors at $5000 (layer offset $4000), and background map at $F000 with descriptors at $B000 (layer offset $A000). Descriptor address is (entry & $3FFF)+$1000+layerOffset; high bits encode flip selection. Decoded page strips are research previews; complete page ordering, pixel comparison and collision semantics are still pending, so they are not yet integrated as playable Stage 3.
 
 Stage 3 entry composition comparison: decoded foreground/background page zero differs from captured background at 728 pixels, all in the HUD area; below y=24 there are zero mismatched RGBA pixels. A static browser entry preview is available at ?preview=stage3-entry. This verifies entry rendering, not collision, camera/page progression, or playable Stage 3.
+
+## Resumed Stage 3 checkpoint — 2026-11-29
+
+The original workspace and supplied ZIP were recovered on the mapped V: drive. Work continues in a local clone based on `2c3c39f`; the original workspace and archive were preserved. This checkpoint has not been pushed or published.
+
+Fresh reference execution identifies ROM stream `$0E:F59E` as the foreground map copied to WRAM `$9000` through `$00:9306` (direct page `$1340`). Its 4,096 decoded bytes match the entry capture exactly. This also corrects the overly narrow audio-only description of `$00:9304` above: the traced copy loop is used for this WRAM map load too. Eight Stage 3 streams, totaling 55,296 decoded bytes, match their captured WRAM/VRAM destinations.
+
+Six viewports at foreground scroll 0, 10, 94, 179, 263 and 331 verify the opening page order across the first 256-pixel boundary. BG2 wraps in a 256-pixel tilemap; using the next linear background page at the right edge is incorrect in this segment. Across 301 frame samples, background scroll equals `floor(foregroundScroll / 8)` with no exceptions. There are 2,403 traced metatile reads, all matching the entry map data.
+
+Some cave tiles animate. The new preview uses each capture's tile graphics with common ROM-verified map geometry, preserving six observed phases without inventing a timing sequence. Both the offline composition and browser Canvas output match the independently decoded live PPU BG1/BG2 tilemaps below y=24: six times 51,200 pixels, zero differences. BG3 HUD, sprites, color math, hardware accuracy, intermediate animation timing, camera admission and collision are outside this comparison. Full Stage 3 traversal remains unverified.
+
+The new `?preview=stage3-scroll` route exposes these six checked samples with buttons and keyboard controls. Browser checks also preserve the static entry route and cover Stage 1 start/movement/fire/pause/resume and Stage 2 selector/entry with no failed requests or page errors. Reproduction and the next investigation are documented in [STAGE3.md](STAGE3.md); numeric evidence is in [stage3-scroll-checks.json](stage3-scroll-checks.json).

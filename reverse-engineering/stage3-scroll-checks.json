@@ -1,0 +1,178 @@
+{
+  "romSha256": "2b1ca521975c3010650fd2055be8c6b964ea4eff765ad03198ac71995285fee7",
+  "intervention": "Stage ID $0086=3 during entry; then Right+Y controller input only.",
+  "reference": "Live PPU BG1/BG2 VRAM tilemaps; per-snapshot animated tile graphics. No sprites, BG3 HUD, color math or hardware capture.",
+  "comparisonArea": [
+    0,
+    24,
+    256,
+    224
+  ],
+  "checks": [
+    {
+      "capture": "entry",
+      "frame": 3137,
+      "foregroundX": 0,
+      "backgroundX": 0,
+      "stripY": 0,
+      "comparedPixels": 51200,
+      "mismatchedPixels": 0,
+      "vramSha256": "454c6fd83e0db4a9e26f6c0df7dce8859af9e551f131c11bde69dec84a262c69",
+      "cgramSha256": "d8aa8bcca8ba2e197aa6cf2c1096680e0e4b134e9e86d4c2d786d0f1ecb391a1"
+    },
+    {
+      "capture": "right-60",
+      "frame": 3197,
+      "foregroundX": 10,
+      "backgroundX": 1,
+      "stripY": 256,
+      "comparedPixels": 51200,
+      "mismatchedPixels": 0,
+      "vramSha256": "09dd4cadd3e41a288874e585523ae871cdb3ec1a3d5d05ba25190db71d8d6bed",
+      "cgramSha256": "d8aa8bcca8ba2e197aa6cf2c1096680e0e4b134e9e86d4c2d786d0f1ecb391a1"
+    },
+    {
+      "capture": "right-120",
+      "frame": 3257,
+      "foregroundX": 94,
+      "backgroundX": 11,
+      "stripY": 512,
+      "comparedPixels": 51200,
+      "mismatchedPixels": 0,
+      "vramSha256": "773779b7f30c3440db34bdd81300053c00acca5ffc79c0b4c4572b36d18d0b4e",
+      "cgramSha256": "d8aa8bcca8ba2e197aa6cf2c1096680e0e4b134e9e86d4c2d786d0f1ecb391a1"
+    },
+    {
+      "capture": "right-180",
+      "frame": 3317,
+      "foregroundX": 179,
+      "backgroundX": 22,
+      "stripY": 768,
+      "comparedPixels": 51200,
+      "mismatchedPixels": 0,
+      "vramSha256": "56ee4dbe444431b6564da5ebc1d8d94e56b919cdf22b83d7b2918d8d50b53cdf",
+      "cgramSha256": "d8aa8bcca8ba2e197aa6cf2c1096680e0e4b134e9e86d4c2d786d0f1ecb391a1"
+    },
+    {
+      "capture": "right-240",
+      "frame": 3377,
+      "foregroundX": 263,
+      "backgroundX": 32,
+      "stripY": 1024,
+      "comparedPixels": 51200,
+      "mismatchedPixels": 0,
+      "vramSha256": "ede995eac3830ef9bd35495cbb98b0c05bdecd98fd7ab0845b4c79e8742823ec",
+      "cgramSha256": "d8aa8bcca8ba2e197aa6cf2c1096680e0e4b134e9e86d4c2d786d0f1ecb391a1"
+    },
+    {
+      "capture": "right-300",
+      "frame": 3437,
+      "foregroundX": 331,
+      "backgroundX": 41,
+      "stripY": 1280,
+      "comparedPixels": 51200,
+      "mismatchedPixels": 0,
+      "vramSha256": "bbc9de61937dc6ce124b8c5b7d581e9b7ebcca19e20177ca8bb2892ae0ebbae6",
+      "cgramSha256": "d8aa8bcca8ba2e197aa6cf2c1096680e0e4b134e9e86d4c2d786d0f1ecb391a1"
+    }
+  ],
+  "cameraSampleCount": 301,
+  "parallaxFormula": "backgroundX = floor(foregroundX / 8)",
+  "parallaxExceptions": [],
+  "consumerReadCount": 2403,
+  "mapLoads": [
+    {
+      "frame": 2165,
+      "pc": "8954",
+      "activeStream": "89981",
+      "directPage": 0
+    },
+    {
+      "frame": 2326,
+      "pc": "9306",
+      "activeStream": "ef59e",
+      "directPage": 4928
+    }
+  ],
+  "streamChecks": [
+    {
+      "rom": "0EF59E",
+      "destination": "9000",
+      "memory": "WRAM",
+      "compressedBytes": 1531,
+      "verifiedBytes": 4096,
+      "sha256": "9faf1795f8e5d45ab0e555f44d35b902f93857e7c9d45708195402f44164ce24"
+    },
+    {
+      "rom": "0DA5E5",
+      "destination": "F000",
+      "memory": "WRAM",
+      "compressedBytes": 323,
+      "verifiedBytes": 2048,
+      "sha256": "ab4f84661f21d0c621d7909f206230bb01ef065da7f33fedc5bccc1074d0959e"
+    },
+    {
+      "rom": "0D8CC4",
+      "destination": "5000",
+      "memory": "WRAM",
+      "compressedBytes": 4058,
+      "verifiedBytes": 8192,
+      "sha256": "d4dda9518964076c07d0f80a3605af3719807a8418bcb4d00dab51edf990a6c1"
+    },
+    {
+      "rom": "0D8000",
+      "destination": "B000",
+      "memory": "WRAM",
+      "compressedBytes": 3268,
+      "verifiedBytes": 8192,
+      "sha256": "297ebec000c23cf37e9d8ec4f84a357ab9bb7b79e9c12cd20484fc1bb77f72c2"
+    },
+    {
+      "rom": "0C8000",
+      "destination": "0000",
+      "memory": "VRAM",
+      "compressedBytes": 6306,
+      "verifiedBytes": 8192,
+      "sha256": "19daf2a0cf2eb0dc111ee120d8350a6914855e5ff071ea17d2ac40e73858247b"
+    },
+    {
+      "rom": "0C98A2",
+      "destination": "2000",
+      "memory": "VRAM",
+      "compressedBytes": 5917,
+      "verifiedBytes": 8192,
+      "sha256": "4085ea7aebd16c8449aad1fe476efae469baf29fa99f263ea6e16713a5f1757f"
+    },
+    {
+      "rom": "0CAFBF",
+      "destination": "4000",
+      "memory": "VRAM",
+      "compressedBytes": 5791,
+      "verifiedBytes": 8192,
+      "sha256": "5a69823a56e20a612692e6bc0b5cf8f721fc6b9b26785c331743c764cdca1d3f"
+    },
+    {
+      "rom": "0CC65E",
+      "destination": "6000",
+      "memory": "VRAM",
+      "compressedBytes": 5327,
+      "verifiedBytes": 8192,
+      "sha256": "806a9b7c6d8b012291dccb1862cb6203bd43fc7725b8418d8faae05765177ef2"
+    }
+  ],
+  "entryInputs": {
+    "ram": "f34f00636bde3372bd474f0bdaea4ce53e34de6dea26be76034f4f0cb9fde7dd",
+    "vram": "454c6fd83e0db4a9e26f6c0df7dce8859af9e551f131c11bde69dec84a262c69",
+    "cgram": "d8aa8bcca8ba2e197aa6cf2c1096680e0e4b134e9e86d4c2d786d0f1ecb391a1"
+  },
+  "verifiedScrollRange": [
+    0,
+    331
+  ],
+  "pageCounts": {
+    "foreground": 3,
+    "background": 1
+  },
+  "backgroundWrapPixels": 256,
+  "limitations": "Six sampled viewports in the opening segment. Animation phases are captured, not sequenced. No collision, actors, camera admission, later page order, or gameplay parity."
+}
