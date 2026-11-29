@@ -3,8 +3,8 @@
 (function(root) {
   'use strict';
   class GamepadInput {
-    constructor() { this.index = null; this.id = ''; this.startKey = null; this.startHeld = false; }
-    reset() { this.index = null; this.id = ''; this.startKey = null; this.startHeld = false; }
+    constructor() { this.index = null; this.id = ''; this.startKey = null; this.startHeld = false; this.acceptKey = null; this.acceptHeld = false; }
+    reset() { this.index = null; this.id = ''; this.startKey = null; this.startHeld = false; this.acceptKey = null; this.acceptHeld = false; }
     sample(gamepads, mode) {
       const pads = Array.from(gamepads || []).filter(p => p && p.connected !== false);
       const pad = pads.find(p => p.index === this.index) || pads[0];
@@ -21,11 +21,16 @@
       if (vertical < 0) keys.add('arrowup');
       if (vertical > 0) keys.add('arrowdown');
       if (held(2) || held(1)) keys.add('z');
-      if (held(0)) keys.add('x');
+      const menu = ['title', 'pause', 'stage-clear', 'stage2-select', 'ending'].includes(mode);
+      if (held(0)) {
+        if (!this.acceptHeld) this.acceptKey = menu ? 'enter' : 'x';
+        keys.add(this.acceptKey);
+      } else this.acceptKey = null;
+      this.acceptHeld = held(0);
       if (held(3) || held(4) || held(5)) keys.add('shift');
       if (held(8)) keys.add('r');
       if (held(9)) {
-        if (!this.startHeld) this.startKey = ['title', 'pause', 'stage-clear', 'stage2-select', 'ending'].includes(mode) ? 'enter' : 'escape';
+        if (!this.startHeld) this.startKey = menu ? 'enter' : 'escape';
         keys.add(this.startKey);
       } else this.startKey = null;
       this.startHeld = held(9);

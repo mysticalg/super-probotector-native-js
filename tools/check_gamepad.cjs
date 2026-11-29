@@ -27,4 +27,9 @@ const analogButton = pad(); analogButton.buttons[2] = { value: 1, pressed: false
 assert.deepEqual(sample([analogButton]), ['z']);
 sample([pad()]);
 assert.deepEqual(sample([pad([9])], 'stage2-select'), ['enter']);
+sample([pad()]);
+assert.deepEqual(sample([pad([0])], 'title'), ['enter']);
+assert.deepEqual(sample([pad([0])], 'play'), ['enter'], 'Held menu accept must not become a gameplay jump');
+sample([pad()]);
+assert.deepEqual(sample([pad([0])], 'play'), ['x']);
 console.log('Simulated gamepad mapping, deadzone, duplicate input, Start latch and hot-plug checks passed.');
