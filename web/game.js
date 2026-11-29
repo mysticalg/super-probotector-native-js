@@ -73,16 +73,36 @@ function prepareMode7Pixels() {
 }
 
 const keys = new Set();
+const keyboardKeys = new Set();
+const gamepadInput = new GamepadInput();
+let gamepadState = { connected: false, id: '' };
+let gamepadLabel = '';
 let previous = new Set();
 onkeydown = event => {
   const key = event.key.toLowerCase();
+  keyboardKeys.add(key);
   keys.add(key);
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) event.preventDefault();
   if (key === 'f') document.fullscreenElement ? document.exitFullscreen() : canvas.requestFullscreen?.();
 };
-onkeyup = event => keys.delete(event.key.toLowerCase());
+onkeyup = event => { keyboardKeys.delete(event.key.toLowerCase()); keys.delete(event.key.toLowerCase()); };
+addEventListener('blur', () => { keyboardKeys.clear(); keys.clear(); previous.clear(); gamepadInput.reset(); });
+function pollGamepad() {
+  let pads = [];
+  try { pads = navigator.getGamepads?.() || []; } catch (_) { /* Browser may disable this API. */ }
+  gamepadState = gamepadInput.sample(pads, mode);
+  keys.clear();
+  for (const key of keyboardKeys) keys.add(key);
+  for (const key of gamepadState.keys) keys.add(key);
+  const label = gamepadState.connected ? `Controller connected: ${gamepadState.id}` : 'Controller: press a button to connect';
+  if (label !== gamepadLabel) {
+    gamepadLabel = label;
+    document.querySelector('#gamepad-status').textContent = label;
+  }
+}
 
 let mode = stage3ScrollPreview ? 'stage3-scroll-preview' : new URLSearchParams(location.search).get('preview') === 'stage3-entry' ? 'stage3-preview' : 'title';
+let pausedMode = 'play';
 let tick = 0;
 let scroll = 0;
 let frame = 0;
@@ -199,6 +219,7 @@ function drawPlayerAt(x, y) {
   ctx.drawImage(images['player-frames'], (id % 16) * 128, Math.floor(id / 16) * 128, 128, 128, x - 64, y - 64, 128, 128);
 }
 function update() {
+  pollGamepad();
   tick++;
   if (mode === 'stage3-preview') return;
   const pressed = key => keys.has(key) && !previous.has(key);
@@ -223,13 +244,15 @@ function update() {
     previous = new Set(keys);
     return;
   }
+  if (pressed('r')) { start(); previous = new Set(keys); return; }
   if (pressed('escape')) {
-    mode = mode === 'pause' ? 'play' : 'pause';
+    if (mode === 'pause') mode = pausedMode;
+    else { pausedMode = mode; mode = 'pause'; }
     previous = new Set(keys);
     return;
   }
   if (mode === 'pause') {
-    if (pressed('enter')) mode = 'play';
+    if (pressed('enter')) mode = pausedMode;
     previous = new Set(keys);
     return;
   }
@@ -463,6 +486,7 @@ window.render_game_to_text = () => JSON.stringify({
   enemies: enemies.map(e => ({ kind: e.kind, x: Math.round(e.x), y: Math.round(e.y), hp: e.hp })), score, lives, weapon, stage2Choice,
   stage2World: mode === 'stage2' ? { x: Math.round(stage2World.x), y: Math.round(stage2World.y) } : null,
   stage3Preview: mode === 'stage3-scroll-preview' ? { sample: stage3Sample, capture: stage3Data?.checks[stage3Sample] || null } : null,
+  gamepad: { connected: gamepadState.connected, id: gamepadState.id },
   coordinateSystem: 'origin top-left, x right, y down'
 });
 loop();

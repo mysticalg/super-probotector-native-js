@@ -2,7 +2,7 @@
 
 ## Acceptance criteria
 
-The requested outcome is playable Stage 1 through its actual end boss and clear sequence, including every Stage 1 enemy/encounter, all weapon pickups obtainable in Stage 1 and their attacks, damage/death/respawn, and original game artwork throughout. No generated or substitute sprite art, rectangle enemies, or distance-based stage clear qualifies as completion. Publishing incremental tested milestones was authorized on 2026-11-29.
+The requested outcome is playable Stage 1 through its actual end boss and clear sequence, including every Stage 1 enemy/encounter, all weapon pickups obtainable in Stage 1 and their attacks, damage/death/respawn, original game artwork throughout, and control pad support. No generated or substitute sprite art, rectangle enemies, or distance-based stage clear qualifies as completion. Publishing incremental tested milestones was authorized on 2026-11-29.
 
 ## Current milestone — incomplete
 
@@ -38,3 +38,14 @@ python tools/build_stage1_sprites.py --rom <ROM> --scout <actor-capture-director
 ```
 
 The 491-frame movement fixture is in `stage1-movement-reference.json`. Original ROMs and full raw capture dumps remain local. `reference_driver.cjs` is an offline analysis helper; the browser imports only native JavaScript and decoded data/assets. The Stage 3 six-view pixel checks and Stage 1/2 browser smoke checks still pass after this milestone.
+
+## Control pad milestone
+
+`web/gamepad-input.js` polls the standard Gamepad API and combines one selected controller with the keyboard through a single set of held actions. D-pad overrides the corresponding stick axis; a 0.25 deadzone suppresses stick drift. Disconnecting releases pad input and can select another connected controller. Face buttons and bumpers do not create duplicate actions when pressed together. Start is latched to its action until release so holding it while entering gameplay does not immediately pause. Pause now restores its actual previous mode, including the Stage 2 overhead view. R and Back/Share restart Stage 1.
+
+The page lists the mappings and connection state. Tests cover deadzone, hot-plug, duplicate inputs and Start behavior. A Chromium test with a simulated Gamepad API also checks start, movement, fire, jump, weapon switching, pause/resume, restart, disconnect and keyboard fallback. These are simulated tests, not physical controller verification. Weapon switching remains tied to the current prototype weapon implementation until the full weapon reconstruction is integrated.
+
+```powershell
+node tools/check_gamepad.cjs
+node tools/check_gamepad_browser.cjs --modules <npm-scratch-directory> --url <native-game-url>
+```
