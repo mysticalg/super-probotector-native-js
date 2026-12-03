@@ -328,7 +328,7 @@ function update() {
     canFire:stage1Physics.lifeMode<7,horizontal: dx, vertical: dy, targets: stage1Encounters.targets });
   shots = stage1Weapons.slots.filter(p => p.type).map(p => ({x:p.x,y:p.y,dx:p.vx,dy:p.vy,type:p.type}));
   const encounter = stage1Encounters.step({camera:movement.camera,player:Object.assign(player,{flags:movement.hidden?0:stage1Physics.lifeMode>=7?0x8000:player.invuln?3:1}),
-    random:stage1Weapons.randomForActors,phase:stage1Weapons.phase});
+    random:stage1Weapons.randomForActors,phase:stage1Weapons.phase-1});
   enemies=encounter.actors;
   for(const pickup of encounter.pickups) {
     if(pickup.id!==null)weaponSlots[selectedWeaponSlot]=pickup.id;

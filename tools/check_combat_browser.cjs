@@ -48,6 +48,35 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
     });
     assert.equal(pickup.slots[0],1,'Collected spread pickup equips selected weapon slot');
     assert.ok(pickup.types.some(type=>type===1||type===2),'Equipped spread weapon fires');
+    const enemies=[];
+    for(const type of [23,30]) {
+      const result=await page.evaluate(type=>{
+        start();stage1Encounters.eventIndex=stage1Terrain.events.length;
+        stage1Physics.x=200;player.invuln=512;
+        stage1Encounters.allocate(type,0x300,0x340,{x:40,y:type===30?190:104});
+        const missing=new Set(),states=new Set(),types=new Set();
+        for(let n=0;n<100;n++) {
+          update();
+          for(const a of stage1Encounters.actors.values()) {
+            types.add(a.type);if(a.type===type)states.add(a.state);
+            if(a.meta&&!stage1ActorMeta.frames[[a.type,a.meta,a.attr].join('-')])missing.add([a.type,a.meta,a.attr].join('-'));
+          }
+          if(n===18)draw();
+        }
+        return {type,states:[...states],types:[...types],missing:[...missing]};
+      },type);
+      assert.deepEqual(result.missing,[]);
+      if(type===23)assert.ok(result.types.includes(24),'Sniper emits native enemy bullets');
+      else assert.ok(result.states.includes(3)&&result.states.includes(4),'Dog charges and reaches the ground');
+      enemies.push(result);
+      // Capture a separate visible early frame, before the actor can leave view.
+      await page.evaluate(type=>{
+        start();stage1Encounters.eventIndex=stage1Terrain.events.length;player.invuln=512;
+        stage1Encounters.allocate(type,0x300,0x340,{x:160,y:type===30?190:104});
+        for(let n=0;n<12;n++)update();draw();
+      },type);
+      await page.screenshot({path:path.join(values.output,`original-enemy-${type}.png`),fullPage:true});
+    }
     const death=await page.evaluate(()=>{
       start();stage1Encounters.eventIndex=stage1Terrain.events.length;stage1Physics.kill();advanceTime(17);
       return {life:JSON.parse(render_game_to_text()).life,frame,meta:playerFrameMeta[frame]?.metasprite};
@@ -63,9 +92,9 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
     assert.equal(await page.evaluate(()=>lives),3);
     assert.deepEqual(errors,[]);
     const report={environment:{url:values.url,viewport:[1000,1150],browser:'Playwright Chromium',browserPlugin:'not available'},
-      opening:opening.state,weapons,pickup,death,respawn:respawn.life,retry:'passed',errors,
+      opening:opening.state,weapons,pickup,enemies,death,respawn:respawn.life,retry:'passed',errors,
       limits:'Opening combat and isolated equip/pickup fixtures; no end-to-end Stage 1 completion claim.'};
     fs.writeFileSync(path.join(values.output,'combat-checks.json'),JSON.stringify(report,null,2)+'\n');
-    console.log(JSON.stringify({openingScroll:opening.state.scroll,weapons,pickup,death,respawn:respawn.life,retry:'passed',errors},null,2));
+    console.log(JSON.stringify({openingScroll:opening.state.scroll,weapons,pickup,enemies,death,respawn:respawn.life,retry:'passed',errors},null,2));
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

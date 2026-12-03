@@ -91,3 +91,18 @@ node tools/capture_life_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> --o
 ```
 
 Next: reconcile native car/player/contact collision flags, then translate the missing turret/dog/sniper and set-piece event paths. Continue to the Stage 1 end boss and its actual clear predicate. Do not mark Stage 1 complete until the whole required roster, obtainable weapon flows and boss/clear pass a complete run.
+
+## Dog and aimed-sniper milestone — 2026-12-03
+
+Stage event types 23 and 30 now run the original sniper and dog paths. The dog waits for the player, wakes, charges when the player is sufficiently far ahead, settles at its native ground height and uses the original death animation before becoming an explosion. The sniper selects its original directional pose, waits, fires from its direction-specific muzzle, shows its firing pose and repeats. Its angle calculation uses the ROM ratio lookup from `$1D:ABAD`, rather than a trigonometric approximation. Both use the existing original metasprite atlas.
+
+`check_enemies.cjs` compares 1,626 actor states from ten controlled ROM fixtures. This covers dog idle/wake/charge/defeat, sniper aiming into four quadrants, sniper defeat facing either direction, and emitted bullets. Comparisons include fractional position and velocity, type, state, frame, palette, animation pointer/timer, flags and HP. Every nonzero frame in those fixtures resolves to original artwork. The fixtures inject the actor at entry, skip page-zero events and reposition/protect the player each frame. They supply captured camera, cached player bounds, RNG and actor-update phase to isolate the routines; they do not establish natural progression, original graphics loading at entry, or full collision parity. Original graphics continue to come from the stage survey and extracted native frame definitions, not these injected entry fixtures.
+
+The comparisons also corrected ordinary enemy bullet allocation (downward from slot `$0740`), delayed bullet initialization, native palette cycling, alternate-frame player contact, and preserved fractional vertical velocity when a dead enemy becomes an explosion. The game now supplies the actual logical actor-update phase. Browser checks exercise dog charge, sniper bullets, original frame availability and rendering alongside all prior movement/weapon/life/controller and six-view Stage 3 checks.
+
+Turrets, other set pieces and stage controllers, special traversal, bomb activation, full target/hit behavior, integrated solid/contact collision, end boss and actual clear remain unfinished. The level is **not complete**.
+
+```powershell
+node tools/check_enemies.cjs
+node tools/capture_enemy_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> --output <enemy-reference.json>
+```

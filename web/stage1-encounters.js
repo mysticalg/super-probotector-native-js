@@ -1,4 +1,4 @@
-// Translated opening Stage 1 object routines. Untranslated records are retained
+// Translated Stage 1 object routines. Untranslated records are retained
 // in pendingTypes rather than replaced with invented periodic enemy waves.
 (function(root) {
   'use strict';
@@ -33,7 +33,10 @@
     }
     enemyShot(x,y,direction) {
       const v=this.data.enemyVectors[this.difficulty][(direction&126)>>1];
-      return this.allocate(24,0x740,0xac0,{x,y,vx:v[0],vy:v[1],meta:0xaf55,attr:0x3e00,flags:0xb,width:8,height:-8,state:1});
+      // $01:9CEA searches downward from $0740, sharing ordinary actor slots.
+      for(let slot=0x740;slot>=0x300;slot-=64)if(!this.actors.has(slot))
+        return this.allocate(24,slot,slot+64,{x,y,vx:v[0],vy:v[1]});
+      return null;
     }
     dead(a) {
       a.type=27;a.meta=this.table('C7AB',a.face?1:0);a.seq=0;a.flags=3;
@@ -42,7 +45,8 @@
     }
     overlap(a,player) {
       const x=Math.floor(a.x),y=Math.floor(a.y);
-      return player.x+6>=x && player.x<x+a.width && player.y>y+a.height && player.y-36<y;
+      const b=player.bounds||{left:player.x,right:player.x+6,bottom:player.y,top:player.y-36};
+      return b.right>=x && b.left<=x+a.width && b.bottom>y+a.height && b.top<y;
     }
     carrier(a,player) { // $01:C60A-$C822
       if(!a.state) {
@@ -179,6 +183,60 @@
       const next=a.vy+.25;
       a.vy=Math.floor(next)>Math.floor(a.vy)&&Math.floor(next)>=6?6:next;
     }
+    nativeAngle(dx,dy) { // $1D:ABAD, byte arithmetic and the original ratio lookup.
+      dx=Math.trunc(dx);dy=Math.trunc(dy);
+      if(!(dx&255))return dy<0?0:128;
+      if(!(dy&255))return dx<0?192:64;
+      const x=Math.abs(dx)&255,y=Math.abs(dy)&255;
+      if(x===y)return dx<0?(dy<0?224:160):(dy<0?32:96);
+      const q=this.data.angleLookup[Math.floor(Math.min(x,y)*256/Math.max(x,y))];
+      return (dx<0?(dy<0?(y>x?-q:192+q):(y>x?128+q:192-q)):
+        (dy<0?(y>x?q:64-q):(y>x?128-q:64+q)))&255;
+    }
+    sniper(a,player) { // $01:CC0E-$CD4D
+      if(a.state<3&&player.flags) {
+        a.face=player.x<a.x?2:0;
+        a.aim=this.nativeAngle(player.x-Math.floor(a.x),player.y-Math.floor(a.y));
+        a.aimFrame=(((a.aim+16)>>3)&28)|a.face;
+        a.meta=this.table('C49F',a.aimFrame>>1);
+      }
+      if(a.hp<0){this.dead(a);return;}
+      if(!a.state)Object.assign(a,{attr:0x2600,flags:0x1f,width:16,height:-32,
+        hp:this.table('C44F',this.difficulty),vx:0,vy:0,state:1});
+      if(a.state===1||a.state===5){a.wait=this.table('C455',this.difficulty);a.state=2;return;}
+      if(a.state===2||a.state===4){if(!--a.wait)a.state++;return;}
+      if(a.state===3) {
+        const shot=this.enemyShot(Math.floor(a.x)+s16(this.table('C45F',a.aimFrame>>1)),
+          Math.floor(a.y)+s16(this.table('C47F',a.aimFrame>>1)),((a.aim+4)>>2)&62);
+        if(shot){a.meta=this.table('C4BF',a.aimFrame>>1);a.wait=16;a.state=4;}
+      }
+    }
+    dog(a,player) { // $01:CE86-$CFD9
+      if(a.hp<0){this.killDog(a);return;}
+      if(!a.state) {
+        Object.assign(a,{flags:3,attr:0x3800,vx:0,vy:0,face:0,state:1});
+        this.sequence(a,0xc725);
+      }
+      if(a.state===1) {
+        if(!player.flags||((Math.floor(a.x)-32)&65535)>=player.x)return;
+        a.face=0;this.sequence(a,0xc763);a.state=2;
+      }
+      if(a.state===2) {
+        if(!this.difficulty||!player.flags||((Math.floor(a.x)+80)&65535)>=player.x)return;
+        Object.assign(a,{flags:0x81f,width:16,height:-16,hp:this.table('C71F',this.difficulty),vx:2,vy:.5,face:0,state:3});
+        this.sequence(a,0xc789);
+      }
+      if(a.state===3) {if(a.y<200)return;a.vy=0;a.state=4;return;}
+      if(a.state===4){if(a.collisionBits){a.collisionBits=0;this.killDog(a);}return;}
+      if(a.state===5) {
+        if(!--a.wait){a.y-=16;a.vy=-1+(a.vy-Math.floor(a.vy));a.vx=0;a.type=29;a.meta=0xaea0;a.flags=3;a.face=0;a.attr=0x3200;this.sequence(a,0xc4df);}
+        else a.vy+=.25;
+      }
+    }
+    killDog(a) {
+      Object.assign(a,{hp:0,flags:7,vx:-.5,vy:-4,face:0,wait:16,state:5});
+      this.sequence(a,0xc79d);this.score+=100;
+    }
     step({camera=0,player={x:56,y:200,flags:1},random=null,phase=null}={}) {
       const delta=camera-this.camera;this.camera=camera;this.phase=phase??this.phase+1;
       this.player=player;
@@ -186,16 +244,18 @@
       this.pickups=[];this.damagePlayer=false;
       while(this.eventIndex<this.terrain.events.length&&this.terrain.events[this.eventIndex].trigger<=camera) {
         const event=this.terrain.events[this.eventIndex];
-        if(![11,15,17,18].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
+        if(![11,15,17,18,23,30].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
         const a=this.allocate(event.type,event.slotStart,event.slotEnd,{x:event.spawnX+camera-event.trigger,y:event.spawnY,param:event.parameter});
         if(!a)break;
         this.eventIndex++;
       }
       for(let slot=0x280;slot<0xac0;slot+=64) {
         const a=this.actors.get(slot);if(!a)continue;
+        if(a.flags&0x8000){this.actors.delete(slot);continue;}
         if(a.flags&1){a.x+=a.vx-delta;a.y+=a.vy;}
         if(a.flags&2&&(a.x< -32||a.x>=288||a.y< -32||a.y>=288)){this.actors.delete(slot);continue;}
-        a.contact=!!(a.flags&8)&&!!player.flags&&!(player.flags&0x8000)&&this.overlap(a,player);
+        // $00:BE8E selects one player per frame; single-player contact is even phase.
+        a.contact=!(this.phase&1)&&!!(a.flags&8)&&!!player.flags&&!(player.flags&0x8000)&&this.overlap(a,player);
         if(a.contact&&a.type!==15&&!(player.flags&2))this.damagePlayer=true;
         this.animate(a);
         if(a.type===15)this.carrier(a,player);
@@ -204,7 +264,14 @@
         else if(a.type===10)this.soldier(a);
         else if(a.type===18)this.grenadier(a,player);
         else if(a.type===19)this.grenade(a);
-        else if(a.type===27) { if(!--a.wait){a.y-=16;a.vx=0;a.vy=-1;a.type=29;a.attr=0x3200;this.sequence(a,0xc4df);}else a.vy+=.25; }
+        else if(a.type===23)this.sniper(a,player);
+        else if(a.type===30)this.dog(a,player);
+        else if(a.type===24) { // $01:CFDA, palette cycle and deferred contact removal.
+          if(!a.state){a.flags=0x180f;a.width=8;a.height=-8;a.seq=0;a.meta=0xaf55;a.state=1;}
+          else if(a.contact){a.flags=0x8000;a.remove=true;}
+          a.attr=this.table('C7A3',(this.phase&6)>>1);
+        }
+        else if(a.type===27) { if(!--a.wait){a.y-=16;a.vx=0;a.vy=-1+(a.vy-Math.floor(a.vy));a.type=29;a.meta=0xaea0;a.flags=3;a.face=0;a.attr=0x3200;this.sequence(a,0xc4df);}else a.vy+=.25; }
         else if(a.type===29) { if(!a.seq)a.remove=true; else a.attr=this.data.sequences[a.seq].left; }
         else if(a.type===16) { if(!--a.wait)a.remove=true;else a.vy+=.15625; }
         if(a.remove)this.actors.delete(slot);

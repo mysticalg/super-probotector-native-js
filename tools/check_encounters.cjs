@@ -26,6 +26,6 @@ pickupEngine.step({camera:16,player:{x:56,y:200,flags:1}});
 assert.equal(carrier.state,3,'First carrier drops its native barrier pickup');
 assert.equal(carrier.param,6);
 carrier.x=56;carrier.y=190;carrier.vx=carrier.vy=0;
-const collected=pickupEngine.step({camera:16,player:{x:56,y:200,flags:1}});
+const collected=pickupEngine.step({camera:16,player:{x:56,y:200,flags:1},phase:636});
 assert.equal(collected.pickups[0].kind,6);
 console.log(`${compared} actor states match 370 original-ROM frames (carriers, car, infantry generator, infantry, grenadier and grenades); pickup lifecycle smoke check passed.`);
