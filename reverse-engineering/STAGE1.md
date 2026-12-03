@@ -12,7 +12,7 @@ Terrain comes from foreground descriptors and the native tile-ID classification 
 
 The asset extractor had assigned the Stage 1 descriptor streams incorrectly. The foreground pool is `$0A:B064` followed by `$0A:CDBC`; the background pool is `$0A:C13B`. All three match their captured destinations (`$5000`, `$7000`, `$B000`). The corrected scenery includes foreground parts omitted by the old extractor and uses the correct background descriptors. Foreground scrolling no longer wraps across the end of the extracted strip or draws a second, incorrectly sized source rectangle over the viewport. Background movement follows the observed 1:8 scroll relationship.
 
-The latest atlas has 211 original actor frames, expanded from captured frames using the animation pointers in translated routines. Metasprites are composited back to front to preserve native OAM priority, including the letters above pickup emblems. It includes carriers, the car, soldiers, snipers, dogs, debris, enemy shots and explosions. Art coverage does not establish behavior coverage: several pictured actor types still have no translated encounter implementation. The temporary damage/fall/respawn response remains provisional.
+The latest atlas has 211 original actor frames, expanded from captured frames using the animation pointers in translated routines. Metasprites are composited back to front to preserve native OAM priority, including the letters above pickup emblems. It includes carriers, the car, soldiers, snipers, dogs, debris, enemy shots and explosions. Art coverage does not establish behavior coverage: several pictured actor types still have no translated encounter implementation. The original temporary damage/fall/respawn response has been replaced by the controlled-reference life-state implementation described below; complete contact interactions remain open.
 
 The old clear-at-scroll-2600 shortcut was removed. There is currently no implemented end-boss defeat/clear flow. Stage 1 is not complete and the playtest must continue to say so.
 
@@ -21,7 +21,7 @@ The old clear-at-scroll-2600 shortcut was removed. There is currently no impleme
 - Translate the encounter controllers and full enemy roster, including later formations, vehicles, environmental threats and the Stage 1 boss.
 - Finish weapon hit/target tracking fidelity, airborne aiming and all pickup interactions. All six firing routines are integrated, but the firing reference does not prove full enemy/boss interaction or successful acquisition along a complete level run.
 - Audit effects, scenery animation, player animation and HUD against original assets. Alternate-weapon rectangle art has been removed.
-- Implement contact/projectile damage, native death/respawn, side/ceiling/platform collision and the required special traversal states.
+- Complete contact/projectile interactions and side/ceiling/platform collision, extend native death/respawn beyond its verified normal-entry case, and implement the required special traversal states.
 - Complete the boss attacks, damage, defeat and real clear trigger; verify an end-to-end Stage 1 run.
 
 ## Encounter inventory and checks
@@ -77,4 +77,17 @@ python tools/build_stage1_sprites.py --rom <ROM> --scout <actor-capture-director
 
 The recovered actor scout under `work/stage1-complete-survey` used invulnerability/player-position interventions and stalled at scroll 4352. It is useful for original art extraction and routine discovery only. It is not a successful Stage 1 traversal, and its comment saying “controller-only” is stale. The committed `capture_object_reference.cjs` uses natural inputs and makes no such gameplay interventions.
 
-Next: implement the native player contact/death/respawn state machine, then translate the missing turret/dog/sniper and set-piece event paths. Continue to the Stage 1 end boss and its actual clear predicate. Do not mark Stage 1 complete until the whole required roster, obtainable weapon flows and boss/clear pass a complete run.
+## Death and normal-entry respawn milestone — 2026-12-03
+
+`Stage1Physics.kill()` and its life-state path translate `$01:989F-$01:99ED` and the normal Stage 1 respawn scan. The initial death launch uses native signed fixed-point velocities. Original player frames 232–237 replace the instant life-loss response; a 32-tick grounded wait precedes the life decrement. The player is then hidden for states 14/15, a nearby terrain scan chooses a respawn position, and state 4 returns the robot to the ground with temporary protection. The selected weapon is lost on damage. Firing is suppressed while dead, existing shots continue, and dead/hidden players cannot collect pickups. At zero lives, a retry control resets Stage 1; this retry panel is not a reconstruction of the original continue/menu flow.
+
+The controlled reference explicitly writes hazard word `$023C=4` at Stage 1 entry and then runs 140 idle frames. It is not a natural enemy-hit or full-level traversal claim. The native JavaScript matches every captured fractional X/Y, action state, life count, grace timer and forced death/respawn pose. Separate checks confirm repeated deaths reach zero without underflow, and browser checks verify original death art, respawn, game over and retry. The earlier 491 movement frames, 6,000 weapon slots, 1,329 actor states and six Stage 3 pixel views remain passing.
+
+Integrated car/player/enemy contact does not yet match the whole original trace: solid separation and deferred collision flags still require reconciliation. Later Stage 1 respawn configurations and special traversal states are unverified. The normal-entry life reference proves that one native sequence, not complete damage/collision parity.
+
+```powershell
+node tools/check_life.cjs
+node tools/capture_life_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> --output <life-reference.json>
+```
+
+Next: reconcile native car/player/contact collision flags, then translate the missing turret/dog/sniper and set-piece event paths. Continue to the Stage 1 end boss and its actual clear predicate. Do not mark Stage 1 complete until the whole required roster, obtainable weapon flows and boss/clear pass a complete run.

@@ -5,7 +5,62 @@
   'use strict';
   class Stage1Physics {
     constructor(data) { this.data = data; this.reset(); }
-    reset() { this.x = 56; this.y = 200; this.vy = 0; this.grounded = true; this.face = 1; this.camera = 0; this.renderCamera = 0; this.lastJump = false; this.pendingJump = false; }
+    reset() { this.x = 56; this.y = 200; this.vy = 0; this.grounded = true; this.face = 1; this.camera = 0; this.renderCamera = 0; this.lastJump = false; this.pendingJump = false;
+      this.lifeMode=0;this.lives=3;this.grace=0;this.deathPose=232;this.lifeTimer=0;this.deathInitial=false;this.deathVx=0; }
+    kill() { // $01:989F, caller supplies an actual hazard/contact result.
+      if(this.lifeMode>=7)return;
+      this.lifeMode=7;this.lifeTimer=40;this.deathPose=232;this.grace=0;
+      this.deathVx=this.face<0?1+0x6800/65536:-2+0x97ff/65536;
+      this.vy=-5+0xdfff/65536;this.grounded=false;this.deathInitial=true;this.pendingJump=false;
+    }
+    lifeView(oldX) {
+      return {worldX:this.x,x:Math.floor(this.x)-this.camera,y:Math.floor(this.y),vx:this.x-oldX,vy:this.vy,
+        ground:this.grounded,face:this.face,camera:this.camera,renderCamera:this.renderCamera,
+        lifeMode:this.lifeMode,lives:this.lives,invuln:this.grace,hidden:this.lifeMode===14||this.lifeMode===15,
+        pose:this.lifeMode===7||this.lifeMode===8?this.deathPose:this.lifeMode===4?211:null,fallen:false};
+    }
+    lifeStep({horizontal=0}={}) { // $01:9914-$99ED, normal Stage 1 respawn scan.
+      const oldX=this.x,oldMode=this.lifeMode;this.renderCamera=this.camera;
+      if(this.lifeMode===7) {
+        if(!this.deathInitial) {
+          this.lifeTimer--;
+          if(this.lifeTimer && !(this.lifeTimer&7)){this.deathPose++;if(this.deathPose===237)this.deathPose=233;}
+          if(this.y>=288||this.vy>=0&&this.support(true)) {
+            this.lifeMode=8;this.lifeTimer=32;this.deathVx=0;this.deathPose=237;this.vy=0;
+            return this.lifeView(oldX);
+          }
+          if(Math.floor(this.vy)<6)this.vy+=.25;
+        }
+        this.deathInitial=false;
+        const next=this.x+this.deathVx,fraction=next-Math.floor(next);
+        this.x=this.camera+Math.max(10,Math.min(240,Math.floor(next)-this.camera))+fraction;
+        this.y+=this.vy;
+      } else if(this.lifeMode===8) {
+        if(--this.lifeTimer<0){this.y=0;this.lifeMode=14;this.lives=Math.max(0,this.lives-1);}
+      } else if(this.lifeMode===14) {
+        if(this.lives)this.lifeMode=15;
+      } else if(this.lifeMode===15) {
+        const fraction=this.x-Math.floor(this.x);
+        let spawn=null;
+        // $01:9AA6: scan down twenty tile rows, then right up to 32 columns.
+        for(let col=0;col<32&&!spawn;col++)for(let row=0;row<20;row++) {
+          const x=((this.camera+56)&~7)+col*8,y=48+row*8;
+          if(this.terrain(x,y)){spawn={x,y};break;}
+        }
+        this.x=spawn?spawn.x+fraction:this.camera+128+fraction;
+        this.y=spawn?Math.max(32,spawn.y-56):128;this.vy=-2;this.face=1;
+        this.lifeMode=4;this.grace=95;this.y+=this.vy;
+      } else if(this.lifeMode===4) {
+        this.grace=Math.max(0,this.grace-1);
+        if(horizontal)this.face=horizontal;
+        this.x+=horizontal>0?1+0x6800/65536:horizontal<0?-2+0x97ff/65536:0;
+        if(this.vy>=0&&this.support(true)){this.lifeMode=0;this.grounded=true;this.vy=0;}
+        else {if(Math.floor(this.vy)<6)this.vy+=.25;this.y+=this.vy;}
+      }
+      const view=this.lifeView(oldX);
+      if(oldMode===4)view.pose=211;
+      return view;
+    }
     terrain(x, y) {
       x = Math.floor(x); y = Math.floor(y);
       if (x < 0 || x >= this.data.width || y < 0 || y >= 224) return 0;
@@ -44,6 +99,8 @@
       return true;
     }
     step({ horizontal = 0, jump = false, down = false } = {}) {
+      if(this.lifeMode){this.lastJump=jump;this.pendingJump=false;return this.lifeStep({horizontal});}
+      this.grace=Math.max(0,this.grace-1);
       const oldX = this.x;
       const jumpEdge = this.pendingJump;
       this.pendingJump = jump && !this.lastJump; this.lastJump = jump;
@@ -66,7 +123,8 @@
       this.camera = Math.max(this.camera, Math.floor(oldX) - 127);
       return { worldX: this.x, x: Math.floor(this.x) - this.camera, y: Math.floor(this.y),
         vx: this.x - oldX, vy: this.vy, ground: this.grounded, face: this.face,
-        camera: this.camera, renderCamera: this.renderCamera, fallen: this.y >= 288, crouched: down && this.grounded };
+        camera: this.camera, renderCamera: this.renderCamera, fallen: this.y >= 288, crouched: down && this.grounded,
+        lifeMode:this.lifeMode,lives:this.lives,invuln:this.grace };
     }
   }
   root.Stage1Physics = Stage1Physics;

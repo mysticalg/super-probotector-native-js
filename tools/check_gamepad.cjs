@@ -32,4 +32,6 @@ assert.deepEqual(sample([pad([0])], 'title'), ['enter']);
 assert.deepEqual(sample([pad([0])], 'play'), ['enter'], 'Held menu accept must not become a gameplay jump');
 sample([pad()]);
 assert.deepEqual(sample([pad([0])], 'play'), ['x']);
+sample([pad()]);
+assert.deepEqual(sample([pad([9])], 'game-over'), ['enter']);
 console.log('Simulated gamepad mapping, deadzone, duplicate input, Start latch and hot-plug checks passed.');

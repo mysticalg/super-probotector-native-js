@@ -21,7 +21,7 @@
       if (vertical < 0) keys.add('arrowup');
       if (vertical > 0) keys.add('arrowdown');
       if (held(2) || held(1)) keys.add('z');
-      const menu = ['title', 'pause', 'stage-clear', 'stage2-select', 'ending'].includes(mode);
+      const menu = ['title', 'pause', 'stage-clear', 'stage2-select', 'ending', 'game-over'].includes(mode);
       if (held(0)) {
         if (!this.acceptHeld) this.acceptKey = menu ? 'enter' : 'x';
         keys.add(this.acceptKey);

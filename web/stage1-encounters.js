@@ -195,7 +195,7 @@
         const a=this.actors.get(slot);if(!a)continue;
         if(a.flags&1){a.x+=a.vx-delta;a.y+=a.vy;}
         if(a.flags&2&&(a.x< -32||a.x>=288||a.y< -32||a.y>=288)){this.actors.delete(slot);continue;}
-        a.contact=!!(a.flags&8)&&this.overlap(a,player);
+        a.contact=!!(a.flags&8)&&!!player.flags&&!(player.flags&0x8000)&&this.overlap(a,player);
         if(a.contact&&a.type!==15&&!(player.flags&2))this.damagePlayer=true;
         this.animate(a);
         if(a.type===15)this.carrier(a,player);

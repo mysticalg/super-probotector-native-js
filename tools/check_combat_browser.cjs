@@ -18,7 +18,7 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
       console.error({errors,loadState:await page.evaluate(()=>({terrain:!!stage1Terrain,objects:!!stage1ObjectData,weapons:!!weaponNative,actors:!!stage1ActorMeta,
         images:Object.fromEntries(Object.entries(images).map(([name,image])=>[name,[image.complete,image.naturalWidth]]))}))});throw error;
     });
-    await page.keyboard.press('Enter');await page.evaluate(()=>advanceTime(17));
+    await page.keyboard.down('Enter');await page.evaluate(()=>advanceTime(17));await page.keyboard.up('Enter');
     await page.keyboard.down('ArrowRight');await page.keyboard.down('z');
     await page.evaluate(()=>advanceTime(5000));
     await page.keyboard.up('ArrowRight');await page.keyboard.up('z');
@@ -48,11 +48,24 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
     });
     assert.equal(pickup.slots[0],1,'Collected spread pickup equips selected weapon slot');
     assert.ok(pickup.types.some(type=>type===1||type===2),'Equipped spread weapon fires');
+    const death=await page.evaluate(()=>{
+      start();stage1Encounters.eventIndex=stage1Terrain.events.length;stage1Physics.kill();advanceTime(17);
+      return {life:JSON.parse(render_game_to_text()).life,frame,meta:playerFrameMeta[frame]?.metasprite};
+    });
+    assert.equal(death.life.mode,7);assert.equal(death.frame,232);assert.ok(death.meta);
+    await page.screenshot({path:path.join(values.output,'original-death.png'),fullPage:true});
+    const respawn=await page.evaluate(()=>{advanceTime(139*16.667);return JSON.parse(render_game_to_text());});
+    assert.equal(respawn.life.lives,2);assert.equal(respawn.life.mode,0);
+    await page.evaluate(()=>{for(let life=0;life<2;life++){stage1Physics.kill();advanceTime(150*16.667);}});
+    assert.equal(await page.evaluate(()=>mode),'game-over');
+    await page.keyboard.down('Enter');await page.evaluate(()=>advanceTime(17));await page.keyboard.up('Enter');
+    assert.equal(await page.evaluate(()=>mode),'play');
+    assert.equal(await page.evaluate(()=>lives),3);
     assert.deepEqual(errors,[]);
     const report={environment:{url:values.url,viewport:[1000,1150],browser:'Playwright Chromium',browserPlugin:'not available'},
-      opening:opening.state,weapons,pickup,errors,
+      opening:opening.state,weapons,pickup,death,respawn:respawn.life,retry:'passed',errors,
       limits:'Opening combat and isolated equip/pickup fixtures; no end-to-end Stage 1 completion claim.'};
     fs.writeFileSync(path.join(values.output,'combat-checks.json'),JSON.stringify(report,null,2)+'\n');
-    console.log(JSON.stringify({openingScroll:opening.state.scroll,weapons,pickup,errors},null,2));
+    console.log(JSON.stringify({openingScroll:opening.state.scroll,weapons,pickup,death,respawn:respawn.life,retry:'passed',errors},null,2));
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

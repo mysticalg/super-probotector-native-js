@@ -252,6 +252,10 @@ function update() {
     return;
   }
   if (pressed('r')) { start(); previous = new Set(keys); return; }
+  if (mode === 'game-over') {
+    if (pressed('enter') || pressed('z') || pressed('b')) start();
+    previous = new Set(keys);return;
+  }
   if (pressed('escape')) {
     if (mode === 'pause') mode = pausedMode;
     else { pausedMode = mode; mode = 'pause'; }
@@ -309,21 +313,21 @@ function update() {
   const movement = stage1Physics.step({ horizontal: dx, jump: keys.has('x'), down: dy > 0 });
   scroll = movement.renderCamera;
   Object.assign(player, { x: movement.x, worldX: movement.worldX, y: movement.y,
-    vx: movement.vx, vy: movement.vy, ground: movement.ground, face: movement.face });
+    vx: movement.vx, vy: movement.vy, ground: movement.ground, face: movement.face, hidden:movement.hidden });
+  lives=movement.lives;
+  player.invuln=Math.max(Math.max(0,player.invuln-1),movement.invuln);
   player.aim = dy;
   if (movement.fallen) {
-    lives--;
-    if (lives <= 0) { mode = 'title'; previous = new Set(keys); return; }
-    stage1Physics.y = 80; stage1Physics.vy = 0; stage1Physics.grounded = false;
-    player.invuln = 100;
+    stage1Physics.kill();player.invuln=0;weaponSlots[selectedWeaponSlot]=0;
   }
+  if(!lives){mode='game-over';previous=new Set(keys);return;}
 
   if (pressed('shift')) selectedWeaponSlot ^= 1;
   weapon = weaponSlots[selectedWeaponSlot];
   weaponDraws = stage1Weapons.step({ id: weapon, fire: keys.has('z') || keys.has('b'), player,
-    horizontal: dx, vertical: dy, targets: stage1Encounters.targets });
+    canFire:stage1Physics.lifeMode<7,horizontal: dx, vertical: dy, targets: stage1Encounters.targets });
   shots = stage1Weapons.slots.filter(p => p.type).map(p => ({x:p.x,y:p.y,dx:p.vx,dy:p.vy,type:p.type}));
-  const encounter = stage1Encounters.step({camera:movement.camera,player:Object.assign(player,{flags:player.invuln?3:1}),
+  const encounter = stage1Encounters.step({camera:movement.camera,player:Object.assign(player,{flags:movement.hidden?0:stage1Physics.lifeMode>=7?0x8000:player.invuln?3:1}),
     random:stage1Weapons.randomForActors,phase:stage1Weapons.phase});
   enemies=encounter.actors;
   for(const pickup of encounter.pickups) {
@@ -331,17 +335,16 @@ function update() {
     else if(pickup.kind===6)player.invuln=512;
     else if(pickup.kind===7)bombs=Math.min(9,bombs+1);
   }
-  if(encounter.damagePlayer&&!player.invuln) {
-    lives--;player.invuln=100;
-    if(lives<=0){mode='title';previous=new Set(keys);return;}
+  if(encounter.damagePlayer&&!player.invuln&&stage1Physics.lifeMode<7) {
+    stage1Physics.kill();weaponSlots[selectedWeaponSlot]=0;
   }
   score=stage1Encounters.score;
-  if (player.invuln) player.invuln--;
   // Stage clear must come from the end-boss defeat sequence. Distance alone
   // is not a completion condition; the old 2,600px shortcut was incorrect.
   const pose = player.ground ? (dx ? [0, 2, 4, 6, 8, 10][(tick >> 3) % 6] : 0) : [58, 59, 60, 61][(tick >> 1) % 4];
   frame = pose + (player.face < 0 ? 1 : 0);
   if (dy > 0 && player.ground) frame = 42 + (player.face < 0 ? 1 : 0);
+  if(movement.pose!==null&&movement.pose!==undefined)frame=movement.pose;
   previous = new Set(keys);
 }
 
@@ -371,7 +374,7 @@ function drawStage1() {
     const width = images['stage1-foreground'].width, x = Math.min(scroll, width - 256);
     ctx.drawImage(images['stage1-foreground'], x, 0, 256, 224, 0, 0, 256, 224);
   }
-  drawPlayerAt(player.x, player.y);
+  if(!player.hidden)drawPlayerAt(player.x, player.y);
   drawShots();
   for (const enemy of enemies) drawNativeActor(enemy);
   ctx.fillStyle = '#dce4ff'; ctx.font = '8px monospace';
@@ -419,6 +422,11 @@ function drawStage2() {
   ctx.fillText(`1P SCORE ${String(score).padStart(6, '0')} REST ${lives} STAGE 2`, 7, 10);
 }
 function draw() {
+  if(mode==='game-over') {
+    drawStage1();ctx.fillStyle='#060812';ctx.fillRect(56,88,144,40);
+    ctx.fillStyle='#fff';ctx.font='12px monospace';ctx.fillText('GAME OVER',96,104);
+    ctx.font='8px monospace';ctx.fillText('START / ENTER TO RETRY',78,118);return;
+  }
   if (mode === 'stage3-scroll-preview') {
     if (!stage3Data || ['background', 'foreground'].some(layer => [0, 1].some(priority => !images[`stage3-${layer}-${priority}`].naturalWidth))) {
       ctx.fillStyle = '#060812'; ctx.fillRect(0, 0, 256, 224);
@@ -460,6 +468,7 @@ window.render_game_to_text = () => JSON.stringify({
   projectiles: mode === 'stage2' ? stage2Shots.map(s => ({ x: Math.round(s.x), y: Math.round(s.y), velocity: [s.dx, s.dy] })) : shots.map(s => ({ x: Math.round(s.x), y: Math.round(s.y), velocity: [s.dx, s.dy] })),
   enemies: enemies.map(e => ({ type:e.type,slot:e.slot,state:e.state,meta:e.meta,attr:e.attr,x:Math.round(e.x),y:Math.round(e.y),hp:e.hp })), score, lives, weapon, weaponSlots, selectedWeaponSlot, bombs, stage2Choice,
   pendingEncounterTypes:stage1Encounters?[...stage1Encounters.pendingTypes]:[],
+  life:stage1Physics?{mode:stage1Physics.lifeMode,lives:stage1Physics.lives,grace:stage1Physics.grace}:null,
   stage2World: mode === 'stage2' ? { x: Math.round(stage2World.x), y: Math.round(stage2World.y) } : null,
   stage3Preview: mode === 'stage3-scroll-preview' ? { sample: stage3Sample, capture: stage3Data?.checks[stage3Sample] || null } : null,
   gamepad: { connected: gamepadState.connected, id: gamepadState.id },

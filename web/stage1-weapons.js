@@ -86,13 +86,13 @@
       this.rngY=((this.rngY<<1)|(old>>>15))&65535;
       if(!(old&32768)){this.rngX^=0x2125;this.rngY^=0x1010;}
     }
-    step({ id=0, fire=false, player={x:56,y:200,face:1}, horizontal=0, vertical=0, targets=[] }={}) {
+    step({ id=0, fire=false, canFire=true, player={x:56,y:200,face:1}, horizontal=0, vertical=0, targets=[] }={}) {
       this.phase++; this.time++; const logical=this.phase-1;
       this.draws=[];
       if (this.cooldown>0) this.cooldown--;
       const aim=this.aim(player,horizontal,vertical);
-      if (this.held && !this.cooldown) { this.emit(id,aim,logical); this.cooldown=this.data.cadence[id]; }
-      this.held=fire;
+      if (this.held && canFire && !this.cooldown) { this.emit(id,aim,logical); this.cooldown=this.data.cadence[id]; }
+      this.held=fire&&canFire;
       for (let i=0; i<this.slots.length; i++) {
         const p=this.slots[i]; if(!p.type)continue;
         if (p.type===1 || p.type===2) {
