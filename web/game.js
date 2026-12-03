@@ -2,20 +2,30 @@ const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 const stage3ScrollPreview = new URLSearchParams(location.search).get('preview') === 'stage3-scroll';
-const assetVersion='fire-1';
+const assetVersion='machine-1';
 const stage1Layer=document.createElement('canvas');stage1Layer.width=256;stage1Layer.height=224;
 const stage1LayerCtx=stage1Layer.getContext('2d');stage1LayerCtx.imageSmoothingEnabled=false;
 let stage1TurretMeta=null;
 let stage1VehicleMeta=null;
+let stage1MachineMeta=null;
+const stage1HighLayer=document.createElement('canvas');stage1HighLayer.width=256;stage1HighLayer.height=224;
+const stage1HighCtx=stage1HighLayer.getContext('2d');stage1HighCtx.imageSmoothingEnabled=false;
+const machineLayer=document.createElement('canvas');machineLayer.width=512;machineLayer.height=256;
+const machineCtx=machineLayer.getContext('2d');machineCtx.imageSmoothingEnabled=false;
+const machineHighLayer=document.createElement('canvas');machineHighLayer.width=512;machineHighLayer.height=256;
+const machineHighCtx=machineHighLayer.getContext('2d');machineHighCtx.imageSmoothingEnabled=false;
+let backgroundCustom=false;
 
 const imageNames = [
   'title', 'stage1-background', 'stage1-foreground', 'player-frames',
   'projectile-standard', 'stage2-mode7-map', 'stage2-start-marker', 'stage3-entry', 'stage1-actors', 'weapon-sprites', 'weapon-pickups', 'stage1-turrets', 'stage1-vehicle',
+  'stage1-machine','stage1-machine-high','stage1-machine-background','stage1-machine-background-high','stage1-background-high','stage1-foreground-high','stage1-turrets-high',
   ...(stage3ScrollPreview ? ['stage3-background-0', 'stage3-foreground-0', 'stage3-background-1', 'stage3-foreground-1'] : [])
 ];
 const images = Object.fromEntries(imageNames.map(name => {
   const image = new Image();
   image.src = `assets/${name}.png?v=${assetVersion}`;
+  image.addEventListener('load',()=>{if(pendingStart)start();});
   return [name, image];
 }));
 let playerFrameMeta = {};
@@ -34,6 +44,7 @@ let selectedWeaponSlot = 0;
 let bombs = 3;
 fetch(`assets/stage1-turrets.json?v=${assetVersion}`).then(r=>r.json()).then(data=>stage1TurretMeta=data);
 fetch(`assets/stage1-vehicle.json?v=${assetVersion}`).then(r=>r.json()).then(data=>{stage1VehicleMeta=data;if(pendingStart)start();});
+fetch(`assets/stage1-machine.json?v=${assetVersion}`).then(r=>r.json()).then(data=>{stage1MachineMeta=data;if(pendingStart)start();});
 fetch(`assets/stage1-object-data.json?v=${assetVersion}`).then(r => r.json()).then(data => {
   stage1ObjectData = data;
   if (pendingStart) start();
@@ -142,11 +153,12 @@ let stage2World = { x: 0, y: 0 };
 let stage2Shots = [];
 
 function start() {
-  if (!stage1Terrain || !weaponNative || !stage1ObjectData || !stage1VehicleMeta) { pendingStart = true; return; }
+  if (!stage1Terrain || !weaponNative || !stage1ObjectData || !stage1VehicleMeta || !stage1MachineMeta || !Object.values(images).every(i=>i.naturalWidth)) { pendingStart = true; return; }
   pendingStart = false;
   stage1Physics = new Stage1Physics(stage1Terrain);
   stage1Weapons = new Stage1Weapons(weaponNative);
   stage1Encounters = new Stage1Encounters(stage1ObjectData, stage1Terrain, stage1Physics, difficulty);
+  backgroundCustom=false;machineCtx.clearRect(0,0,512,256);machineHighCtx.clearRect(0,0,512,256);
   weaponSlots = [0, 0]; selectedWeaponSlot = 0; bombs = 3;
   weaponDraws = [];
   mode = 'play';
@@ -338,6 +350,7 @@ function update() {
   const encounter = stage1Encounters.step({camera:movement.camera,player:Object.assign(player,{pose:movement.pose??frame-(player.face<0?1:0),bounds:stage1Physics.contact?.bounds,flags:movement.hidden?0:stage1Physics.lifeMode>=7?0x8000:player.invuln||stage1Physics.vehicleMode?3:1}),
     random:stage1Weapons.randomForActors,phase:stage1Weapons.phase-1});
   enemies=encounter.actors;
+  updateBackgroundLayers();
   for(const pickup of encounter.pickups) {
     if(pickup.id!==null)weaponSlots[selectedWeaponSlot]=pickup.id;
     else if(pickup.kind===6)player.invuln=512;
@@ -373,9 +386,38 @@ function drawShots() {
     if (art) ctx.drawImage(images['weapon-sprites'], art.x, art.y, art.size, art.size, Math.floor(shot.x), Math.floor(shot.y), art.size, art.size);
   }
 }
+function machineKey(c){return `2-${c.pointer??c.direct}-${c.columns??1}-${c.count??8}`;}
+function updateBackgroundLayers() {
+  const e=stage1Encounters;
+  if(e.backgroundReload&&!backgroundCustom) {
+    const source=Math.floor(scroll/8/256)*256;
+    for(const [context,name]of [[machineCtx,'stage1-background'],[machineHighCtx,'stage1-background-high']])for(let n=0;n<2;n++){
+      const x=source+n*256,dest=x&511;context.clearRect(dest,0,256,256);context.drawImage(images[name],x,0,256,256,dest,0,256,256);
+    }
+    backgroundCustom=true;
+  }
+  if(e.machineActive&&!backgroundCustom) {
+    machineCtx.drawImage(images['stage1-machine-background'],0,0);machineHighCtx.drawImage(images['stage1-machine-background-high'],0,0);backgroundCustom=true;
+  }
+  for(const {column,sourceX}of e.backgroundWrites)for(const [context,name]of [[machineCtx,'stage1-background'],[machineHighCtx,'stage1-background-high']]){
+    context.clearRect(column*8,0,8,256);context.drawImage(images[name],sourceX,0,8,256,column*8,0,8,256);
+  }
+  for(const c of e.machineCommands.filter(c=>c.address>=0x4800)){
+    const f=stage1MachineMeta.frames[machineKey(c)];if(!f)throw Error(`Missing original machine tiles ${machineKey(c)}`);
+    const off=c.address-0x4800,x=((off&31)+(off&1024?32:0))*8,y=((off&1023)>>5)*8;
+    for(const [context,name]of [[machineCtx,'stage1-machine'],[machineHighCtx,'stage1-machine-high']]){
+      context.clearRect(x,y,f.width,f.height);context.drawImage(images[name],f.x,f.y,f.width,f.height,x,y,f.width,f.height);
+    }
+  }
+}
+function drawMachineLayer(layer) {
+  const e=stage1Encounters,h=(e.machineActive?e.machineH:e.backgroundMode===1?Math.floor(scroll/8):0)&511,v=(e.machineActive?e.machineV:0)&255;
+  for(const x of [-h,512-h])for(const y of [-v,256-v])ctx.drawImage(layer,x,y);
+}
 function drawStage1() {
   ctx.fillStyle = '#060812'; ctx.fillRect(0, 0, 256, 224);
-  if (images['stage1-background'].complete) {
+  if(backgroundCustom)drawMachineLayer(machineLayer);
+  else if (images['stage1-background'].complete) {
     const width = images['stage1-background'].width, x = Math.floor(scroll / 8) % (width - 256);
     ctx.drawImage(images['stage1-background'], x, 0, 256, 224, 0, 0, 256, 224);
   }
@@ -383,18 +425,24 @@ function drawStage1() {
     const width = images['stage1-foreground'].width, x = Math.min(scroll, width - 256);
     stage1LayerCtx.clearRect(0,0,256,224);
     stage1LayerCtx.drawImage(images['stage1-foreground'], x, 0, 256, 224, 0, 0, 256, 224);
+    stage1HighCtx.clearRect(0,0,256,224);stage1HighCtx.drawImage(images['stage1-foreground-high'],x,0,256,224,0,0,256,224);
     for(const patch of stage1Encounters?.backgrounds.values()||[]) {
-      const entry=stage1TurretMeta?.frames[patch.pointer],left=patch.worldX-x;
+      const entry=patch.machineKey?stage1MachineMeta?.frames[patch.machineKey]:stage1TurretMeta?.frames[patch.pointer],left=patch.worldX-x;
       if(!entry||left>=256||left+entry.width<=0)continue;
       stage1LayerCtx.clearRect(left,patch.y,entry.width,entry.height);
-      stage1LayerCtx.drawImage(images['stage1-turrets'],entry.x,entry.y,entry.width,entry.height,left,patch.y,entry.width,entry.height);
+      stage1LayerCtx.drawImage(images[patch.machineKey?'stage1-machine':'stage1-turrets'],entry.x,entry.y,entry.width,entry.height,left,patch.y,entry.width,entry.height);
+      stage1HighCtx.clearRect(left,patch.y,entry.width,entry.height);
+      stage1HighCtx.drawImage(images[patch.machineKey?'stage1-machine-high':'stage1-turrets-high'],entry.x,entry.y,entry.width,entry.height,left,patch.y,entry.width,entry.height);
     }
     ctx.drawImage(stage1Layer,0,0);
   }
+  if(backgroundCustom)drawMachineLayer(machineHighLayer);
+  else if(images['stage1-background-high'].naturalWidth){const x=Math.floor(scroll/8)%(images['stage1-background-high'].width-256);ctx.drawImage(images['stage1-background-high'],x,0,256,224,0,0,256,224);}
   for(const a of enemies)if(a.type===9&&a.vehicleVisible&&a.state<4) {
     const entry=stage1VehicleMeta?.frames[a.vehicleImage];
     if(entry&&images['stage1-vehicle'].naturalWidth)ctx.drawImage(images['stage1-vehicle'],entry.x,entry.y,96,64,Math.floor(a.x)-8,Math.floor(a.y)-40,96,64);
   }
+  ctx.drawImage(stage1HighLayer,0,0);
   if(!player.hidden)drawPlayerAt(player.x, player.y);
   drawShots();
   for (const enemy of enemies) drawNativeActor(enemy);
@@ -491,6 +539,7 @@ window.render_game_to_text = () => JSON.stringify({
   pendingEncounterTypes:stage1Encounters?[...stage1Encounters.pendingTypes]:[],
   life:stage1Physics?{mode:stage1Physics.lifeMode,lives:stage1Physics.lives,grace:stage1Physics.grace}:null,
   vehicle:stage1Physics?{mode:stage1Physics.vehicleMode,armor:stage1Encounters?.actors.get(0x9c0)?.hp??null}:null,
+  machine:stage1Encounters?{active:stage1Encounters.machineActive,complete:stage1Encounters.machineFinished,state:stage1Encounters.actors.get(0x900)?.state??null,background:[stage1Encounters.machineH,stage1Encounters.machineV]}:null,
   stage2World: mode === 'stage2' ? { x: Math.round(stage2World.x), y: Math.round(stage2World.y) } : null,
   stage3Preview: mode === 'stage3-scroll-preview' ? { sample: stage3Sample, capture: stage3Data?.checks[stage3Sample] || null } : null,
   gamepad: { connected: gamepadState.connected, id: gamepadState.id },

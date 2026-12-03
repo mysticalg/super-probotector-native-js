@@ -6,7 +6,7 @@ The requested outcome is playable Stage 1 through its actual end boss and clear 
 
 ## Current milestone — incomplete
 
-The latest checkpoint adds ground fire jets and their player/vehicle damage to the drivable tank, cannon, armor/ejection flow, barricade, camera controls and body bounds. The details and validation limits are recorded in the dated sections below. Event types still untranslated are 1, 2, 3, 6, 7, 42, 43, 47, 49, 51, 52 and 54. The Stage 1 end boss and actual clear are still absent.
+The latest checkpoint adds the mid-stage machine (entrance, attacks, damage, destruction and camera release) and background-page controllers to the tank, fire jets, barricade, camera controls and body bounds. The details and validation limits are recorded in the dated sections below. Event types still untranslated are 1, 6, 7, 42, 43, 47, 49, 51, 52 and 54. The Stage 1 end boss and actual clear are still absent.
 
 The browser uses a native terrain/movement module translated from the European ROM. It replaces the flat floor and guessed movement speed/gravity. A movement-only reference verifies 491 frames of world X/Y including exact fractional positions: walking before first car contact (174), standing jump (91), running jump (161), left movement (25), and crouch (40). Camera state and captured render scroll also matched during the investigation. Later references extend opening contact/death, but side/ceiling collision, climbing, hanging and all terrain variants remain incomplete or unverified.
 
@@ -190,4 +190,26 @@ Event 44 translates `$01:D4CC-$D57B`: a ground emitter cycles its upward speed, 
 node tools/capture_fire_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> --checkpoint <entry-state.bin> --output reverse-engineering/stage1-fire-reference.json
 node tools/check_fire.cjs
 node tools/check_fire_browser.cjs --modules <npm-scratch-directory> --url <playtest-url> --output <report-directory>
+```
+
+## Mid-stage machine and background streaming — 2026-12-03
+
+Event 2 translates `$01:AFBD-$B361`. It waits for the locked arena and completed background reload, collapses the foreground entrance through its native script, rolls in, alternates movement and firing pauses, and emits destructible arcing type-28 projectiles. The projectile translation uses `$01:B362-$B3C2`, preserving original velocity tables, five directional frames, gravity and hit/ground conversion to effects. Negative machine HP starts the native wreck graphics, 128-update explosion phase, 48-update debris phase, actor removal and camera release. The machine starts with 256 HP. Its defeat does not clear Stage 1.
+
+Event 3 translates `$00:CF67-$CF91` and the relevant `$00:C8E8/$C8A8` background states. Initialization sets the native page target, then streams 64 tile columns in the original ring order and signals readiness before the controller removes itself. `check_background.cjs` matches **210 update states and all 430,080 BG2 tile words** for the three page targets used in Stage 1 (256, 512 and 1280). The decoded ROM maps supply these columns; there is no runtime ROM/emulator or screenshot playback. The browser's original scenery images contain the same decoded tile data.
+
+`check_midboss.cjs` matches **2,650 completed native updates and 18,878 machine/projectile/effect states**, including exact fractional motion, state/counters, HP, sequence timers, original BG command destinations/pointers/counts and frame availability. The fixtures inject the machine after running the native background-page controller at entry, supply camera mode 4 and a protected/repositioned stationary player, skip other events, and supply native RNG. The defeat reference writes negative HP at update 900. These controlled arrangements do not establish natural progression or display cadence parity.
+
+`build_midboss_assets.py` extracts 49 original tile frames for the entrance and moving machine. Every referenced pattern matches captured VRAM, and the completed entrance map matches all 4,096 BG1/BG2 tile words in a native capture. The original high-priority BG1/BG2 tiles now have separate render layers, including existing turret/barricade patches. Seven first-state browser BG2 canvases match **917,504 captured native layer pixels exactly**. This pixel check covers the machine background layer, not all OAM sprites, foreground/camera presentation, screen shake, palette flashes or every animation phase. Native snapshots showed the machine writes reaching VRAM during the current completed logical update; its compositor now applies those writes in that update rather than imposing an extra frame delay.
+
+The browser test independently fires the ordinary machine gun into all 256 HP, observes the destruction and unlocked camera, then advances. A second fixture begins at scroll 4080, consumes actual stage event records, reloads the arena, locks at 4352, defeats the machine, crosses 4384 and reloads the following background page, reaching scroll 4535. It protects the player and arranges the starting checkpoint; it does not edit target HP or replace the encounter with a distance clear. The end boss, later formations/environmental events, traversal, bomb activation, complete pickup/hit behavior and full natural stage run remain required.
+
+```powershell
+node tools/capture_midboss_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> --checkpoint <entry-state.bin> --output reverse-engineering/stage1-midboss-reference.json --captures <local-capture-directory>
+node tools/capture_background_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> --checkpoint <entry-state.bin> --output reverse-engineering/stage1-background-reference.json
+python tools/build_midboss_assets.py --rom <ROM> --captures <local-capture-directory> --reference reverse-engineering/stage1-midboss-reference.json
+python tools/build_turret_assets.py --rom <ROM>
+node tools/check_midboss.cjs
+node tools/check_background.cjs
+node tools/check_midboss_browser.cjs --modules <npm-scratch-directory> --url <playtest-url> --output <report-directory> --captures <local-capture-directory>
 ```

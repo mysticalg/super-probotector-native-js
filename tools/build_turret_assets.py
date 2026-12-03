@@ -18,7 +18,7 @@ def main():
     specs=[(p,1,2,False)for p in [*range(0xb057,0xb068,4),0xafdf]]
     specs.extend((p,1,1,True)for p in [0x7480,0x7560,0x7600,0x74a0,0x75e0,0x7620])
     specs.extend((0xb0b1+n*30+part,3,1 if part==24 else 2,False)for n in range(7)for part in [0,12,24])
-    atlas=Image.new('RGBA',(1024,((len(specs)+7)//8)*160));frames={}
+    atlas=Image.new('RGBA',(1024,((len(specs)+7)//8)*160));high=Image.new('RGBA',atlas.size);frames={}
     for i,(pointer,cols,rows,direct)in enumerate(specs):
         ids=[pointer]if direct else [word(rom,offset(0x050000|pointer)+j*2)for j in range(cols*rows)]
         origin_x,origin_y=(i%8)*128,(i//8)*160
@@ -29,9 +29,11 @@ def main():
                 descriptor=ids[(y//4)*cols+x//4]
                 entry=word(pool,descriptor-0x5000+(y%4)*8+(x%4)*2);row.append(entry)
                 draw_tile(atlas,tiles,entry,origin_x+x*8,origin_y+y*8,pals)
+                if entry&0x2000:draw_tile(high,tiles,entry,origin_x+x*8,origin_y+y*8,pals)
             words.append(row)
         frames[str(pointer)]={'x':origin_x,'y':origin_y,'width':cols*32,'height':rows*32,'descriptors':ids,'tileWords':words}
     atlas.save(ROOT/'web/assets/stage1-turrets.png')
+    high.save(ROOT/'web/assets/stage1-turrets-high.png')
     (ROOT/'web/assets/stage1-turrets.json').write_text(json.dumps({'romSha256':EXPECTED,'frames':frames},indent=2)+'\n')
     print('Original background object frames:',len(frames))
 

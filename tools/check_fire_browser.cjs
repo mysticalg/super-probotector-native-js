@@ -7,7 +7,7 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
   fs.mkdirSync(values.output,{recursive:true});const page=await browser.newPage({viewport:{width:1000,height:1150}}),errors=[];
   await page.addInitScript(()=>window.requestAnimationFrame=()=>0);page.on('pageerror',e=>errors.push(e.message));
   page.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});
-  await page.goto(values.url);await page.waitForFunction(()=>stage1Terrain&&stage1ObjectData&&weaponNative&&stage1VehicleMeta&&stage1ActorMeta&&Object.values(images).every(i=>i.naturalWidth));
+  await page.goto(values.url);await page.waitForFunction(()=>stage1Terrain&&stage1ObjectData&&weaponNative&&stage1VehicleMeta&&stage1MachineMeta&&stage1ActorMeta&&Object.values(images).every(i=>i.naturalWidth),undefined,{polling:50});
   const jets=await page.evaluate(()=>{
     start();stage1Encounters.eventIndex=stage1Terrain.events.length;
     stage1Encounters.allocate(44,0x780,0x7c0,{x:140,y:0,param:80});const missing=new Set(),modes=new Set();let minY=208,particles=0;

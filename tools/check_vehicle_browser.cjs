@@ -12,7 +12,7 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});
     await page.goto(values.url);
-    await page.waitForFunction(()=>stage1Terrain&&stage1ObjectData&&weaponNative&&stage1VehicleMeta&&stage1ActorMeta&&Object.values(images).every(i=>i.naturalWidth));
+    await page.waitForFunction(()=>stage1Terrain&&stage1ObjectData&&weaponNative&&stage1VehicleMeta&&stage1MachineMeta&&stage1ActorMeta&&Object.values(images).every(i=>i.naturalWidth),undefined,{polling:50});
     const board=await page.evaluate(()=>{
       start();stage1Encounters.eventIndex=stage1Terrain.events.length;stage1Physics.x=60;
       stage1Encounters.allocate(9,0x9c0,0xa00,{x:16,y:200});update();

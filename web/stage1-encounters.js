@@ -10,7 +10,8 @@
   }
   class Stage1Encounters {
     constructor(data,terrain,physics,difficulty=1) { this.data=data;this.terrain=terrain;this.physics=physics;this.difficulty=difficulty;this.reset(); }
-    reset() { this.actors=new Map();this.eventIndex=0;this.camera=0;this.phase=632;this.pendingTypes=new Set();this.pickups=[];this.damagePlayer=false;this.score=0;this.rngX=57077;this.rngY=34174;this.patches=[];this.backgrounds=new Map();this.stageMode=1;this.vehicleCommands=[];this.backgroundMode=1; }
+    reset() { this.actors=new Map();this.eventIndex=0;this.camera=0;this.phase=632;this.pendingTypes=new Set();this.pickups=[];this.damagePlayer=false;this.score=0;this.rngX=57077;this.rngY=34174;this.patches=[];this.backgrounds=new Map();this.stageMode=1;this.vehicleCommands=[];this.backgroundMode=0;
+      this.backgroundReady=false;this.backgroundColumn=0;this.backgroundSource=0;this.backgroundPage=0;this.backgroundWrites=[];this.backgroundReload=false;this.machineCommands=[];this.machineH=0;this.machineV=0;this.machineActive=false;this.machineFinished=false; }
     table(name,i=0) { return this.data.tables[name][i]; }
     terrainAt(x,y) { // The native streaming buffer has loaded 33 tile columns.
       if(x>=(this.camera&~7)+264)return 0;
@@ -403,6 +404,98 @@
       if(!a.seq){a.remove=true;return;}
       a.attr=this.data.sequences[a.seq].left;
     }
+    machinePatch(address,pointer,columns=1,count=8,direct=false) {
+      this.machineCommands.push(direct?{address,direct:pointer}:{address,pointer,columns,count});
+      if(address<0x4800){this.patchAt(address,pointer);const patch=this.patches.at(-1);patch.machineKey=`1-${pointer}-${columns}-${count}`;
+        this.backgrounds.set(`${patch.worldX}-${patch.y}`,patch);}
+    }
+    machineGun(a) { // $01:B282-$B307, destructible arcing projectiles.
+      if(!(this.phase&this.table('AC72',this.difficulty))) {
+        const iy=this.random[0]&7,ix=(this.random[1]&7)+iy;
+        for(let slot=0x300;slot<0x780;slot+=64)if(!this.actors.has(slot)){
+          this.allocate(28,slot,slot+64,{x:Math.floor(a.x)+2,y:Math.floor(a.y)-64,flags:0x1f,attr:0x3000,width:8,height:-8,
+            vy:s16(this.table('AC78',iy)),vx:s16(this.table('AC98',ix&7))+this.table('AC88',ix)/65536});break;
+        }
+      }
+      this.machinePatch(0x4d8c,this.phase&4?0xb580:0xb5a0,1,8,true);
+    }
+    machineTracks(a) {
+      this.machinePatch(0x4e88,this.phase&2?0xace8:0xace0,4,32);
+      this.machinePatch(0x4e08,this.phase&2?0xbf40:0xb600,1,8,true);
+      if(a.fireEnabled)this.machineGun(a);
+    }
+    machineParticle(a) { // $01:B362-$B3C2.
+      if(Math.floor(a.y)>=200||a.hit){
+        if(Math.floor(a.y)>=200)a.vy=-2;
+        Object.assign(a,{type:29,flags:3,meta:0xaea0,attr:0x3200,face:0,seq:0xc5ab,timer:0});return;
+      }
+      const vy=Math.floor(a.vy);
+      a.meta=vy<0?(vy< -2?0xaf96:0xafb9):vy<1?0xafb4:vy<3?0xafaf:0xafaa;
+      if(vy<3)a.vy+=.25;
+    }
+    machine(a) { // $01:AFBD-$B361, Stage 1 mid-stage machine.
+      if(a.state>0&&a.state<8&&a.hp<0){
+        Object.assign(a,{vx:0,flags:0,hp:0,wait:128,state:8});
+        for(const [address,id]of [[0x4d8c,0xb540],[0x4e0c,0xb520],[0x4d90,0xb560]])this.machinePatch(address,id,1,8,true);
+        return;
+      }
+      if(a.state){this.machineH=348-Math.floor(a.x);this.machineV=168-Math.floor(a.y);}
+      if(!a.state){
+        if(this.stageMode!==4||!this.backgroundReady)return;
+        this.machineActive=true;
+        Object.assign(a,{width:80,height:-64,hp:256,x:156,y:168,scriptPointer:0xacf0,wait:0,state:1});return;
+      }
+      if(a.state===1){
+        const fx=this.effect(120+(this.random[0]&127),208-(this.random[1]&15)-1,0xc6ad);if(fx)fx.vy=-4;
+        if(a.wait>=16)a.wait=0;
+        if(a.wait<3){
+          this.machinePatch(0x4010+a.wait*256+(this.camera&256?1024:0),a.scriptPointer+a.wait*16,4,64);
+          if(a.wait===2){a.scriptPointer+=48;if(a.scriptPointer>=0xaf30){a.state=2;a.wait=96;}}
+        }
+        a.wait++;return;
+      }
+      if(a.state===2){if(!--a.wait){a.state=3;a.flags=1;a.vy=.25;a.vx=-.5;a.face=1;}return;}
+      if(a.state===3){
+        if(Math.floor(a.y)>=200){a.flags=0x401d;a.vy=0;a.wait=1;a.state=4;}
+        this.machinePatch(0x4e08,this.phase&2?0xaca8:0xacb8,4,64);return;
+      }
+      if(a.state===4){
+        if(a.wait){a.wait--;this.machinePatch(0x4e88,0xacd8,4,32);}
+        else {a.state=5;this.machinePatch(0x4d88,0xacc8,4,64);}return;
+      }
+      if(a.state===5){
+        if(Math.floor(a.x)<40){a.state=6;a.vx=a.vx-Math.floor(a.vx);a.face=0;a.fireEnabled=1;return;}
+        this.machineTracks(a);return;
+      }
+      if(a.state===6){
+        if(a.face?Math.floor(a.x)<a.turnX:Math.floor(a.x)>=144){a.scriptPointer=256;a.vx=0;a.state=7;return;}
+        this.machineTracks(a);return;
+      }
+      if(a.state===7){
+        if(this.difficulty<2)a.fireEnabled=0;
+        if(!a.scriptPointer){a.face^=1;if(a.face)a.turnX=96;a.vx=a.face?-.5:.5;a.state=6;this.machinePatch(0x4d8c,0xb5a0,1,8,true);return;}
+        a.scriptPointer--;this.machineGun(a);return;
+      }
+      if(a.state===8){
+        if(!--a.wait){a.state=9;a.wait=48;a.fxWidth=63;a.fxHeight=31;return;}
+        const fx=this.effect(Math.floor(a.x)+(this.random[0]&63),176-(this.random[1]&15)-1,0xc527);if(fx)fx.vy=-4;return;
+      }
+      if(a.state===9){
+        if(!--a.wait){a.state=10;return;}
+        const fx=this.effect(Math.floor(a.x)-12+(this.random[0]&a.fxWidth),Math.floor(a.y)-12-(this.random[1]&a.fxHeight),0xc527);
+        if(fx){
+          if(fx.slot===0x300)fx.x++;
+          if(!(this.phase&1))fx.seq=0xc5ff;
+          else {
+            const ix=(this.random[0]&14)>>1,iy=((this.random[1]+this.phase)&14)>>1;
+            fx.vx=s16(this.table('C839',iy))+this.table('C849',ix)/65536;
+            fx.vy=s16(this.table('C839',ix))+this.table('C849',iy)/65536;
+            fx.x=Math.floor(a.x)+Math.ceil(a.fxWidth/2);fx.y=Math.floor(a.y)-Math.floor(a.fxHeight/2)-(a.fxHeight&1?0:1);
+          }
+        }return;
+      }
+      if(a.state===10){this.machineH=0;a.remove=true;this.stageMode=1;this.physics.cameraLocked=false;this.machineFinished=true;}
+    }
     vehicleGraphics(a,full=false) {
       const damaged=a.animPointer===0xaf5a,index=(this.phase&4)?0:1;
       const pointer=full?0xaf66:a.animPointer+(index?6:0);
@@ -458,13 +551,24 @@
       const delta=camera-this.camera;this.camera=camera;this.phase=phase??this.phase+1;
       this.player=player;
       this.random=random||[this.rngX,this.rngY];
+      this.backgroundWrites=[];this.backgroundReload=false;
+      // $00:C8E8/$C8A8: background page initialization and 64 streamed columns.
+      if(this.backgroundMode===1){this.backgroundMode=2;this.backgroundColumn=504;}
+      else if(this.backgroundMode===2&&!this.backgroundReady){
+        const column=((this.backgroundColumn>>3)^32)&63;
+        this.backgroundWrites.push({column,sourceX:this.backgroundPage*2+column*8});
+        this.backgroundColumn-=8;
+        if(this.backgroundColumn===248)this.backgroundSource+=128;
+        if(this.backgroundColumn===-8)this.backgroundReady=true;
+      }
       // The native call queues tile writes for the following NMI.
       for(const p of this.patches)this.backgrounds.set(`${p.worldX}-${p.y}`,p);
       this.pickups=[];this.damagePlayer=false;this.patches=[];this.vehicleCommands=[];
+      this.machineCommands=[];
       for(const a of this.actors.values())if(a.pendingVehicleImage){a.vehicleImage=a.pendingVehicleImage;delete a.pendingVehicleImage;}
       while(this.eventIndex<this.terrain.events.length&&this.terrain.events[this.eventIndex].trigger<=camera) {
         const event=this.terrain.events[this.eventIndex];
-        if(![4,5,8,9,11,13,15,17,18,23,30,44,53].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
+        if(![2,3,4,5,8,9,11,13,15,17,18,23,30,44,53].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
         const a=this.allocate(event.type,event.slotStart,event.slotEnd,{x:event.spawnX+camera-event.trigger,y:event.spawnY,param:event.parameter,spawnWorldX:event.trigger+event.spawnX});
         if(!a)break;
         this.eventIndex++;
@@ -493,6 +597,12 @@
         else if(a.type===21)this.barricadeGun(a);
         else if(a.type===22)this.barricadeShot(a);
         else if(a.type===9)this.vehicleActor(a,player);
+        else if(a.type===2)this.machine(a);
+        else if(a.type===3){
+          if(!a.state){this.backgroundMode=1;this.backgroundPage=this.backgroundSource=a.param&0xfff0;this.backgroundReady=false;this.backgroundReload=true;this.machineActive=false;a.state=1;}
+          else if(this.backgroundReady){this.backgroundMode=a.param&15;a.remove=true;}
+        }
+        else if(a.type===28)this.machineParticle(a);
         else if(a.type===44)this.fireJet(a);
         else if(a.type===45)this.fireParticle(a);
         else if(a.type===5){this.physics.autoScroll=true;a.remove=true;}
