@@ -23,6 +23,9 @@ jobs:
         with:
           path: web
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+      # Artifact upload can finish before the Pages metadata service sees it.
+      - name: Allow artifact metadata to propagate
+        run: sleep 15
       - id: deployment
         uses: actions/deploy-pages@v4
         with:
