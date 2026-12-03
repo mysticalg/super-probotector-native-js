@@ -6,7 +6,7 @@ The requested outcome is playable Stage 1 through its actual end boss and clear 
 
 ## Current milestone — incomplete
 
-The latest checkpoint includes the armed barricade (parent, guns, shots, damage, destruction and camera release), forced-scroll/lock controls, crouched/airborne hurt bounds and the original car destruction/debris path. The details and validation limits are recorded in the dated sections below. Event types still untranslated are 1, 2, 3, 6, 7, 9, 42, 43, 44, 47, 49, 51, 52 and 54. The Stage 1 end boss and actual clear are still absent.
+The latest checkpoint adds the drivable tank, cannon and armor/ejection flow to the armed barricade, camera controls, crouched/airborne hurt bounds and original car destruction/debris. The details and validation limits are recorded in the dated sections below. Event types still untranslated are 1, 2, 3, 6, 7, 42, 43, 44, 47, 49, 51, 52 and 54. The Stage 1 end boss and actual clear are still absent.
 
 The browser uses a native terrain/movement module translated from the European ROM. It replaces the flat floor and guessed movement speed/gravity. A movement-only reference verifies 491 frames of world X/Y including exact fractional positions: walking before first car contact (174), standing jump (91), running jump (161), left movement (25), and crouch (40). Camera state and captured render scroll also matched during the investigation. Later references extend opening contact/death, but side/ceiling collision, climbing, hanging and all terrain variants remain incomplete or unverified.
 
@@ -157,4 +157,25 @@ node tools/check_player_bounds.cjs
 node tools/check_enemies.cjs
 node tools/capture_barricade_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> --output <barricade-reference.json>
 node tools/capture_player_bounds.cjs --rom <ROM> --snesjs <SnesJs-checkout> --output <bounds-reference.json>
+```
+
+## Drivable vehicle and cannon — 2026-12-03
+
+Event type 9 translates the tank at `$01:B53B-$B740`, with hatch boarding at `$01:B807-$B86E` and player ride/ejection paths `$01:A371/$A3A6/$A67A`. Landing on the narrow hatch snaps the player to the native anchor, sinks into the vehicle, then enables driving. The cannon uses a fire press, waits for the first ten projectile slots to be empty and applies native recoil. Jumping out or losing all 16 armor points ejects the player with the native velocity and grace timer. Damaged graphics begin at eight armor points; destruction emits original effects, leaves a solid wreck, then blinks and hides it after the native timer. Removal of the hidden slot when the later BG mode changes remains dependent on untranslated stage controllers.
+
+The cannon's type-7 acceleration, type-18 trails, surviving-target impact and type-13 explosions translate `$00:DF00-$DFAF/$E043`. The common projectile hit phase now uses the native odd P1 phase and skips collision for zero sprite words, as in `$00:E16D-$E1A4`. Actor hit palettes use `$00:EA24-$EA55`, restoring the original attribute on the following update. These corrections were exposed by an impact fixture with a deliberately durable sniper; they do not establish every weapon/target interaction.
+
+The tank is native BG2 artwork rather than an OAM actor. `build_vehicle_assets.py` decodes four hull/track states from the original descriptor pool and palette. The healthy 96×64 map matches all 96 tile words at captured VRAM `$4E8C`; every used pattern tile also matches captured VRAM. Rendering places it at the native anchor offset (−8, −40), over foreground scenery and under the player. Cannon frame `$3348` and trails/explosions use original extracted sprites. No substitute tank or projectile art was drawn.
+
+`check_vehicle.cjs` matches **760 completed native player updates**, **1,282 vehicle/armor/effect actor states** and **1,135 occupied cannon/trail/explosion states**, including exact fractional motion, poses while riding, drive modes, BG2 update commands and original frame availability. Four controlled scenes cover parking, mount/drive/fire/jump/reboard, 16 ordinary injected enemy bullets destroying armor, and a surviving cannon target. The last scene injects a native sniper and sets its HP to 64 to exercise impact explosions. Native RNG is supplied to the isolated encounter comparison. Actors are arranged at entry and unrelated events skipped; the healthy art is checked separately against a naturally streamed vehicle capture.
+
+Capturing at VBlank can observe half-finished main-loop/player work under explosion load. This fixture therefore samples completed player updates at `$01:A892`, X=`$0200`, and injects armor bullets immediately before the actor loop at `$00:E8EF`. It validates logical update state, not display cadence or cycle timing. The browser fixture independently boards using ordinary jump input, drives both ways, fires and kills a sniper, jumps out, loses armor to ordinary enemy projectiles and observes the wreck disappear. Its arrangements are controlled; it is not a natural full-level run. Earlier movement, weapons, enemies, barricade, body/life/contact, browser combat, simulated pad and six-view Stage 3/Stage 1/2 regression checks pass.
+
+Remaining required work includes later encounter types, environmental threats and traversal, bomb activation, complete weapon acquisition/target behavior, and the end boss with its real clear sequence. Stage 1 remains incomplete.
+
+```powershell
+node tools/capture_vehicle_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> --checkpoint <entry-state.bin> --output reverse-engineering/stage1-vehicle-reference.json --logical-only
+python tools/build_vehicle_assets.py --rom <ROM> --capture <natural-stage-survey-directory>
+node tools/check_vehicle.cjs
+node tools/check_vehicle_browser.cjs --modules <npm-scratch-directory> --url <playtest-url> --output <report-directory>
 ```

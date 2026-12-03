@@ -14,7 +14,7 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
     page.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});
     await page.goto(values.url);
     assert.match(await page.title(),/Super Probotector/);
-    await page.waitForFunction(()=>stage1Terrain&&stage1ObjectData&&weaponNative&&stage1ActorMeta&&stage1TurretMeta&&Object.values(images).every(i=>i.naturalWidth),undefined,{polling:50}).catch(async error=>{
+    await page.waitForFunction(()=>stage1Terrain&&stage1ObjectData&&weaponNative&&stage1ActorMeta&&stage1TurretMeta&&stage1VehicleMeta&&Object.values(images).every(i=>i.naturalWidth),undefined,{polling:50}).catch(async error=>{
       console.error({errors,loadState:await page.evaluate(()=>({terrain:!!stage1Terrain,objects:!!stage1ObjectData,weapons:!!weaponNative,actors:!!stage1ActorMeta,
         images:Object.fromEntries(Object.entries(images).map(([name,image])=>[name,[image.complete,image.naturalWidth]]))}))});throw error;
     });

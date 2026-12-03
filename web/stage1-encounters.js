@@ -10,7 +10,7 @@
   }
   class Stage1Encounters {
     constructor(data,terrain,physics,difficulty=1) { this.data=data;this.terrain=terrain;this.physics=physics;this.difficulty=difficulty;this.reset(); }
-    reset() { this.actors=new Map();this.eventIndex=0;this.camera=0;this.phase=632;this.pendingTypes=new Set();this.pickups=[];this.damagePlayer=false;this.score=0;this.rngX=57077;this.rngY=34174;this.patches=[];this.backgrounds=new Map();this.stageMode=1; }
+    reset() { this.actors=new Map();this.eventIndex=0;this.camera=0;this.phase=632;this.pendingTypes=new Set();this.pickups=[];this.damagePlayer=false;this.score=0;this.rngX=57077;this.rngY=34174;this.patches=[];this.backgrounds=new Map();this.stageMode=1;this.vehicleCommands=[];this.backgroundMode=1; }
     table(name,i=0) { return this.data.tables[name][i]; }
     terrainAt(x,y) { // The native streaming buffer has loaded 33 tile columns.
       if(x>=(this.camera&~7)+264)return 0;
@@ -157,17 +157,21 @@
       const sx=Math.floor(solid.x),sy=Math.floor(solid.y),x=contact?.screenX??Math.floor(player.x),y=contact?Math.floor(contact.y):Math.floor(player.y);
       const bounds=contact?.bounds??player.bounds??{right:x+6,top:y-35};
       const right=sx+solid.width-x,left=bounds.right-sx,top=y-(sy+solid.height),bottom=sy-bounds.top;
-      if(right<0||left<0||top<=0||bottom<=0)return;
+      if(right<0||left<0||top<=0||bottom<=0)return 0;
       const oldX=contact?.worldX??this.physics.x,oldY=contact?.y??this.physics.y;
       const fx=oldX-Math.floor(oldX),fy=oldY-Math.floor(oldY);
+      let bits=0;
       if(Math.min(top,bottom)<Math.min(right,left)) {
-        if(top<bottom&&this.physics.vy>=0){this.physics.y=sy+solid.height+1+fy;this.physics.vy=0;this.physics.grounded=true;}
+        if(top<bottom&&this.physics.vy>=0){this.physics.y=sy+solid.height+1+fy;this.physics.vy=0;this.physics.grounded=true;bits=0x80;
+          if(solid.type===9){this.physics.vehicleTop=true;this.physics.vehicleStanding=true;this.physics.exitingVehicle=false;}}
       } else {
         this.physics.x=this.camera+(right<left?sx+solid.width-1:x-bounds.right+sx+1)+fx;
         this.physics.blocked|=right<left?0x200:0x400;
+        bits=right<left?0x200:0x400;
         if(this.physics.lifeMode>=7)this.physics.deathVx=0;
       }
       player.x=Math.floor(this.physics.x)-this.camera;player.y=Math.floor(this.physics.y);player.worldX=this.physics.x;
+      return bits;
     }
     grenadier(a,player) { // $01:CA4B-$CB9F
       const distance=Math.abs(player.x-a.x);
@@ -189,7 +193,7 @@
     }
     grenade(a) { // $01:CBA0-$CC0D
       if(!a.state){a.attr=0x3000;a.flags=0x180d;a.width=8;a.height=-8;this.sequence(a,0xb295);a.state=1;return;}
-      if(a.contact||this.terrainAt(a.x+this.camera,a.y)&0x2000) {
+      if(a.contact||a.vehicleHit||this.terrainAt(a.x+this.camera,a.y)&0x2000) {
         a.type=29;a.attr=0x3200;a.flags=3;a.vx=a.vy=0;this.sequence(a,0xc527);return;
       }
       const next=a.vy+.25;
@@ -370,8 +374,69 @@
       }
     }
     barricadeShot(a) { // $01:C5DF-$C609
-      if(!a.contact){a.vy+=.125;if(a.y<200)return;}
+      if(!a.contact&&!a.vehicleHit){a.vy+=.125;if(a.y<200)return;}
       a.vy=-1+(a.vy-Math.floor(a.vy));a.vx=0;a.type=29;a.flags=3;a.meta=0xaea0;a.attr=0x3200;a.face=0;this.sequence(a,0xc527);
+    }
+    vehicleCollision(vehicle,a,mode) { // $01:B870 with the vehicle's crush masks.
+      const sx=Math.floor(vehicle.x),sy=Math.floor(vehicle.y),x=Math.floor(a.x),y=Math.floor(a.y);
+      const right=sx+vehicle.width-x,left=x+a.width-sx,top=y-(sy+vehicle.height),bottom=sy-(y+a.height);
+      if(right<0||left<0||top<=0||bottom<=0)return false;
+      if(Math.min(top,bottom)<Math.min(right,left)) {
+        if(top<bottom&&a.vy>=0){a.y=sy+vehicle.height+(a.y-y);a.collisionBits=(a.collisionBits||0)|0x80;}
+      } else if(right<left){a.x=sx+vehicle.width+(a.x-x);a.collisionBits=(a.collisionBits||0)|0x200|(mode===2?4:0);}
+      else {a.x=sx-a.width+(a.x-x);a.collisionBits=(a.collisionBits||0)|0x400|(mode===1?4:0);}
+      return true;
+    }
+    vehicleGraphics(a,full=false) {
+      const damaged=a.animPointer===0xaf5a,index=(this.phase&4)?0:1;
+      const pointer=full?0xaf66:a.animPointer+(index?6:0);
+      a.pendingVehicleImage=full?'damaged-1':`${damaged?'damaged':'healthy'}-${index}`;
+      this.vehicleCommands.push({address:full?0x4e8c:0x4f0c,pointer,columns:3,count:full?48:24});
+      if(full)a.imageDirty=false;
+    }
+    vehicleActor(a,player) { // $01:B53B-$B740, native tank and armor states.
+      const p=this.physics;
+      if((a.state===3||a.hp>0&&a.hp<9)&&!(this.phase&7)) {
+        const effect=this.effect(Math.floor(a.x)+(this.random[0]&63),Math.floor(a.y)-(this.random[1]&31)-1,0xc527);
+        if(effect){effect.vy=-2;if(a.state===3&&effect.slot===0x300)effect.x++;}
+      }
+      if(!a.state){Object.assign(a,{flags:0x41,width:88,height:-38,hp:16,state:1,driveMode:0,animPointer:0xaf4e,
+        imageDirty:false,vehicleImage:'healthy-0',vehicleVisible:false,vehicleWindow:0});return;}
+      if(a.state===4){a.vehicleVisible=false;if(this.backgroundMode===2)a.remove=true;return;}
+      if(a.state===3) {
+        if(!--a.wait||a.x>=-256&&a.x< -128){a.state=4;a.flags=0;a.vehicleVisible=false;a.vehicleWindow=0;return;}
+        if(a.imageDirty){if(!(this.phase&3))this.vehicleGraphics(a,true);return;}
+        if(!(this.phase&1))this.effect(Math.floor(a.x)+(this.random[0]&63),Math.floor(a.y)-(this.random[1]&31)-1,0xc5ed,0x280);
+        this.solidPlayer(a);
+        for(const other of this.actors.values())if(other!==a&&(other.flags&0x800)&&this.vehicleCollision(a,other,0)&&other.flags&0x1000)other.vehicleHit=true;
+        a.vehicleVisible=!(a.wait<96&&!(this.phase&1));a.vehicleWindow=a.vehicleVisible?360-Math.floor(a.x):0;return;
+      }
+      if(a.state===1&&!p.justEjected) {
+        const bits=this.solidPlayer(a);
+        if((bits&0x80)&&!(player.flags&0x8000)&&a.x+32>=0&&player.x>Math.floor(a.x)+40&&player.x<=Math.floor(a.x)+48) {
+          p.mountVehicle(a,player.pose??58);player.x=Math.floor(p.x)-this.camera;player.y=Math.floor(p.y);player.flags|=2;
+        }
+        if(a.x>=-256&&a.x< -128){a.state=4;a.flags=0;}
+      }
+      if(a.state===2) {
+        const oldX=p.justMounted?p.x:p.contact?.worldX??p.x;
+        a.x=Math.floor(oldX)-this.camera-40+(a.x-Math.floor(a.x));a.vx=p.previousIntegerDelta||0;
+      }
+      const wasRidden=p.vehicle===a||p.justEjected;
+      const drive=wasRidden?p.previousVehicleDriveMode:a.driveMode||0;
+      for(const slot of [0x280,0x2c0,...updateSlots.slice(0,23)]) {
+        const other=this.actors.get(slot);
+        if(!other||other===a||!(other.flags&0x800)||!this.vehicleCollision(a,other,drive)||!(other.flags&0x1000))continue;
+        other.vehicleHit=true;
+        a.hp=other.type===45?0:a.hp-1;
+        if(!a.hp){a.state=3;a.wait=128;}
+        if(a.hp===8||!a.hp){a.imageDirty=true;a.animPointer=0xaf5a;break;}
+      }
+      a.vehicleVisible=true;a.vehicleWindow=360-Math.floor(a.x);
+      if(a.imageDirty){if(!(this.phase&3))this.vehicleGraphics(a,true);}
+      else if(wasRidden&&p.previousIntegerDelta&&!(this.phase&3))this.vehicleGraphics(a);
+      if(!a.hp&&p.vehicle===a&&p.vehicleMode===10){p.ejectVehicle(a);player.x=Math.floor(p.x)-this.camera;player.y=Math.floor(p.y);player.vy=p.vy;player.ground=false;}
+      if(p.vehicle===a&&p.vehicleMode===10){a.flags=0x40;a.driveMode=p.vehicleDriveMode;}
     }
     step({camera=0,player={x:56,y:200,flags:1},random=null,phase=null}={}) {
       const delta=camera-this.camera;this.camera=camera;this.phase=phase??this.phase+1;
@@ -379,10 +444,11 @@
       this.random=random||[this.rngX,this.rngY];
       // The native call queues tile writes for the following NMI.
       for(const p of this.patches)this.backgrounds.set(`${p.worldX}-${p.y}`,p);
-      this.pickups=[];this.damagePlayer=false;this.patches=[];
+      this.pickups=[];this.damagePlayer=false;this.patches=[];this.vehicleCommands=[];
+      for(const a of this.actors.values())if(a.pendingVehicleImage){a.vehicleImage=a.pendingVehicleImage;delete a.pendingVehicleImage;}
       while(this.eventIndex<this.terrain.events.length&&this.terrain.events[this.eventIndex].trigger<=camera) {
         const event=this.terrain.events[this.eventIndex];
-        if(![4,5,8,11,13,15,17,18,23,30,53].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
+        if(![4,5,8,9,11,13,15,17,18,23,30,53].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
         const a=this.allocate(event.type,event.slotStart,event.slotEnd,{x:event.spawnX+camera-event.trigger,y:event.spawnY,param:event.parameter,spawnWorldX:event.trigger+event.spawnX});
         if(!a)break;
         this.eventIndex++;
@@ -410,6 +476,7 @@
         else if(a.type===4)this.barricade(a);
         else if(a.type===21)this.barricadeGun(a);
         else if(a.type===22)this.barricadeShot(a);
+        else if(a.type===9)this.vehicleActor(a,player);
         else if(a.type===5){this.physics.autoScroll=true;a.remove=true;}
         else if(a.type===8){
           const snapped=(this.camera+128)&~255,shift=snapped-this.camera;
@@ -420,12 +487,16 @@
         }
         else if(a.type===24) { // $01:CFDA, palette cycle and deferred contact removal.
           if(!a.state){a.flags=0x180f;a.width=8;a.height=-8;a.seq=0;a.meta=0xaf55;a.state=1;}
-          else if(a.contact){a.flags=0x8000;a.remove=true;}
+          else if(a.contact||a.vehicleHit){a.flags=0x8000;a.remove=true;}
           a.attr=this.table('C7A3',(this.phase&6)>>1);
         }
         else if(a.type===27) { if(!--a.wait){a.y-=16;a.vx=0;a.vy=-1+(a.vy-Math.floor(a.vy));a.type=29;a.meta=0xaea0;a.flags=3;a.face=0;a.attr=0x3200;this.sequence(a,0xc4df);}else a.vy+=.25; }
         else if(a.type===29) { if(!a.seq)a.remove=true; else a.attr=this.data.sequences[a.seq].left; }
         else if(a.type===16)this.debris(a);
+        // $00:EA24-$EA55: one-update native hit palette, then restoration.
+        if(a.flashAttr){a.attr=a.flashAttr;a.flashAttr=0;}
+        else if(a.hit&&!(a.flags&0x20)){a.flashAttr=a.attr;a.attr=(a.attr&0x3000)|0x200;}
+        a.hit=false;
         if(a.remove)this.actors.delete(slot);
       }
       for(const a of this.actors.values())if(a.type===17&&a.state===1||a.type===4&&a.state>=1)this.solidPlayer(a);

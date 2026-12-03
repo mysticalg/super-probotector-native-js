@@ -86,11 +86,12 @@
       this.rngY=((this.rngY<<1)|(old>>>15))&65535;
       if(!(old&32768)){this.rngX^=0x2125;this.rngY^=0x1010;}
     }
-    step({ id=0, fire=false, canFire=true, player={x:56,y:200,face:1}, horizontal=0, vertical=0, targets=[] }={}) {
+    step({ id=0, fire=false, canFire=true, cannonShot=null, player={x:56,y:200,face:1}, horizontal=0, vertical=0, targets=[] }={}) {
       this.phase++; this.time++; const logical=this.phase-1;
       this.draws=[];
       if (this.cooldown>0) this.cooldown--;
       const aim=this.aim(player,horizontal,vertical);
+      if(cannonShot&&this.slots.slice(0,10).every(p=>!p.type))this.make(0,{type:7,x:cannonShot.x,y:cannonShot.y,sprite:0x3348,damage:16,hit:-1,aux:64});
       if (this.held && canFire && !this.cooldown) { this.emit(id,aim,logical); this.cooldown=this.data.cadence[id]; }
       this.held=fire&&canFire;
       for (let i=0; i<this.slots.length; i++) {
@@ -130,6 +131,23 @@
         } else if (p.type===6) {
           if(--p.state<0){p.damage=0;p.timer=7;p.type=21;p.vy=-4;}
           else p.sprite=p.timer | (logical&2?0x4000:0);
+        } else if(p.type===7) { // $00:DF5F and $00:DF00, native tank cannon.
+          if(p.hit<0) {
+            p.vx+=.125;
+            if(logical&1) {
+              const child=Array.from({length:10},(_,j)=>i+j+1).find(j=>!this.slots[j]?.type);
+              if(child!==undefined)this.make(child,{type:18,x:Math.floor(p.x),y:Math.floor(p.y),vx:5,timer:16});
+            }
+          } else {
+            if(--p.aux<0){this.slots[i]=empty();continue;}
+            p.vx=0;p.sprite=0;
+            const child=Array.from({length:8},(_,j)=>i+j+1).find(j=>!this.slots[j]?.type);
+            if(child!==undefined)this.make(child,{type:13,x:Math.floor(p.x)+(this.rngX&31)-15,y:Math.floor(p.y)+(this.rngY&31)-15,timer:12,damage:8});
+          }
+        } else if(p.type===18) { // Cannon's short-lived original trails.
+          p.vx-=.9375;
+          if(!--p.timer){this.slots[i]=empty();continue;}
+          p.sprite=this.table('A0B7',(p.timer&0xfffe)>>1);
         } else if (p.type===11) {
           if(p.timer) { if(!--p.timer) {p.damage=3;p.sprite=p.aux;} }
           else if(p.hit>=0){p.type=8;p.damage=0;p.vx=p.vy=0;p.timer=1;}
@@ -148,7 +166,7 @@
         if(p.sprite)this.draws.push({entry:p.sprite,x:p.x+(p.sprite&256?0:4),y:p.y+(p.sprite&256?0:4),slot:i});
         p.x+=p.vx;p.y+=p.vy;
         if(p.sprite && (p.x<0 || p.x>=248 || p.y< -64 || p.y>=240)){this.slots[i]=empty();continue;}
-        if(p.damage && (logical&1)===0) {
+        if(p.sprite&&p.damage && (logical&1)===1) {
           for(const target of targets) {
             if(target.hp<0 || target.invulnerable)continue;
             const right=target.x+(target.width??16), top=target.y+(target.height??-32);

@@ -36,7 +36,7 @@ def main():
     entries = {p['words'][1] for weapon in trace['weapons'] for frame in weapon['frames'] for p in frame['projectiles'] if p['words'][1]}
     for address in ['A02D', 'A07D', 'A08D', 'A09D', 'A09F', 'A0A7', 'A0B7', 'A0C7']:
         entries.update(data['tables'][address])
-    entries.update([0x3e0c, 0x3e1c, 0x3f0e, 0x3f82, 0x3f84, *range(0x3f62, 0x3f6c, 2)])
+    entries.update([0x3348,0x3e0c, 0x3e1c, 0x3f0e, 0x3f82, 0x3f84, *range(0x3f62, 0x3f6c, 2)])
     entries = {e ^ flip for e in entries if e >= 0x2000 for flip in (0, 0x4000)}
     images = []
     for entry in sorted(entries):

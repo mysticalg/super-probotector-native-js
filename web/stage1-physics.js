@@ -6,7 +6,9 @@
   class Stage1Physics {
     constructor(data) { this.data = data; this.reset(); }
     reset() { this.x = 56; this.y = 200; this.vy = 0; this.grounded = true; this.face = 1; this.camera = 0; this.renderCamera = 0; this.lastJump = false; this.pendingJump = false;
-      this.lifeMode=0;this.lives=3;this.grace=0;this.deathPose=232;this.lifeTimer=0;this.deathInitial=false;this.deathVx=0;this.blocked=0;this.contact=null;this.pendingDamage=false;this.autoScroll=false;this.autoFraction=0;this.cameraLocked=false;this.bodyCrouched=false;this.bodyAirborne=false; }
+      this.lifeMode=0;this.lives=3;this.grace=0;this.deathPose=232;this.lifeTimer=0;this.deathInitial=false;this.deathVx=0;this.blocked=0;this.contact=null;this.pendingDamage=false;this.autoScroll=false;this.autoFraction=0;this.cameraLocked=false;this.bodyCrouched=false;this.bodyAirborne=false;
+      this.phase=631;this.vehicleMode=0;this.vehicle=null;this.vehiclePose=0;this.recoil=0;this.integerDelta=0;this.previousIntegerDelta=0;this.vehicleDriveMode=0;this.previousVehicleDriveMode=0;this.lastFire=false;this.fireEdge=false;this.cannonShot=null;this.justEjected=false;
+      this.justMounted=false;this.exitingVehicle=false;this.vehicleTop=false;this.vehicleStanding=false; }
     cacheContact(x,y,top=35,bottom=0) {
       this.contact={worldX:x,y,screenX:Math.floor(x)-this.camera,
         bounds:{left:Math.floor(x)-this.camera,right:Math.floor(x)-this.camera+6,bottom:Math.floor(y)-bottom,top:Math.floor(y)-top}};
@@ -22,6 +24,58 @@
       this.deathVx=this.face<0?1+0x6800/65536:-2+0x97ff/65536;
       this.vy=-5+0xdfff/65536;this.grounded=false;this.deathInitial=true;this.pendingJump=false;
       this.bodyCrouched=false;this.bodyAirborne=false;
+      this.exitingVehicle=false;this.vehicleTop=false;this.vehicleStanding=false;
+    }
+    mountVehicle(vehicle,pose=58) { // $01:B845, landing on the narrow hatch.
+      const fraction=this.x-Math.floor(this.x);
+      this.x=this.camera+Math.floor(vehicle.x)+40+fraction;
+      this.vehicle=vehicle;this.vehicleMode=9;this.vehiclePose=pose;this.vy=0;this.lifeMode=0;this.grace=0;
+      this.justMounted=true;this.exitingVehicle=false;this.vehicleTop=false;
+      this.grounded=false;this.pendingDamage=false;this.recoil=0;this.integerDelta=0;vehicle.state=2;
+    }
+    ejectVehicle(vehicle=this.vehicle) { // $01:A698, jump out or armor exhausted.
+      const oldX=this.contact?.worldX??this.x,oldY=this.contact?.y??this.y;
+      this.x=oldX+1;this.y=oldY-2;this.vy=-6+0x3fff/65536;this.y+=this.vy;
+      this.vehicleMode=0;this.vehicle=null;this.grounded=false;this.recoil=0;this.grace=96;
+      this.justEjected=true;this.pendingJump=false;this.integerDelta=0;this.vehicleDriveMode=0;this.bodyAirborne=true;
+      this.exitingVehicle=true;
+      if(vehicle){vehicle.x=Math.floor(oldX)-this.camera-40+(vehicle.x-Math.floor(vehicle.x));if(vehicle.hp>0)vehicle.state=1;vehicle.flags=0x41;vehicle.vx=0;vehicle.driveMode=0;}
+    }
+    vehicleStep({horizontal=0,jump=false,cannonReady=true}={}) {
+      const oldX=this.x,oldY=this.y,oldMode=this.vehicleMode,vehicle=this.vehicle;
+      const jumpEdge=jump&&!this.lastJump;this.lastJump=jump;this.pendingJump=false;
+      this.renderCamera=this.camera;this.previousIntegerDelta=this.integerDelta;this.previousVehicleDriveMode=this.vehicleDriveMode;
+      this.advanceCamera(oldX);
+      let vx=0;
+      if(oldMode===9) { // $01:A371, sink into the hatch before accepting controls.
+        if(Math.floor(this.y)>=200){this.y=200+(this.y-Math.floor(this.y));this.vy=0;this.face=1;this.vehicleMode=10;this.vehiclePose=231;}
+        else {
+          this.vy+=.25;
+          if(!(this.phase&3)){this.vehiclePose++;if(this.vehiclePose>=62)this.vehiclePose=58;}
+          this.y+=this.vy;
+        }
+      }
+      if(this.vehicleMode===10) { // $01:A3A6 / $01:A67A, cannon recoil and driving.
+        if(this.fireEdge&&cannonReady) {
+          this.cannonShot={x:Math.floor(oldX)-this.camera+32,y:160};
+          this.recoil=-7+0xdfff/65536;
+        }
+        if(Math.floor(this.recoil))this.recoil+=.28125;else this.recoil=0;
+        if(jumpEdge||!vehicle?.hp) {
+          this.cacheContact(oldX,oldY,38);this.ejectVehicle(vehicle);
+          return {...this.lifeView(oldX),pose:this.vehiclePose,vehicleMode:0};
+        }
+        const blocked=this.blocked;this.blocked=0;
+        vx=(horizontal>0?(blocked&0x200?0:1+0x6800/65536):horizontal<0?-2+0x97ff/65536:0)+this.recoil;
+        const next=this.x+vx,fraction=next-Math.floor(next);
+        this.x=this.camera+Math.max(10,Math.min(240,Math.floor(next)-this.camera))+fraction;
+      }
+      this.integerDelta=Math.floor(this.x)-Math.floor(oldX);
+      this.vehicleDriveMode=this.integerDelta<0?1:this.integerDelta>0?2:0;
+      this.cacheContact(oldX,oldY,oldMode===9?40:38,oldMode===9?13:0);
+      if(oldMode===10)this.contact.bounds.right=this.contact.bounds.left+40;
+      this.grounded=this.vehicleMode===10;
+      return {...this.lifeView(oldX),pose:this.vehiclePose,vehicleMode:this.vehicleMode};
     }
     lifeView(oldX) {
       return {worldX:this.x,x:Math.floor(this.x)-this.camera,y:Math.floor(this.y),vx:this.x-oldX,vy:this.vy,
@@ -112,11 +166,18 @@
       if (falling && correction.flag & 0x8000) this.adjust('9204');
       return true;
     }
-    step({ horizontal = 0, jump = false, down = false } = {}) {
+    step({ horizontal = 0, jump = false, down = false, fire=false, cannonReady=true, phase=null } = {}) {
+      this.phase=phase??this.phase+1;this.cannonShot=null;this.justEjected=false;this.justMounted=false;
+      const priorFireEdge=this.fireEdge;this.fireEdge=fire&&!this.lastFire;this.lastFire=fire;
+      if(this.vehicleMode){const nextEdge=this.fireEdge;this.fireEdge=priorFireEdge;const view=this.vehicleStep({horizontal,jump,cannonReady});this.fireEdge=nextEdge;return view;}
       if(this.pendingDamage){this.pendingDamage=false;this.kill();}
       if(this.lifeMode){this.lastJump=jump;this.pendingJump=false;return this.lifeStep({horizontal});}
       this.grace=Math.max(0,this.grace-1);
-      const oldX = this.x,oldY=this.y,blocked=this.blocked,wasAirborne=!this.grounded,wasCrouched=this.bodyCrouched;this.blocked=0;
+      const oldX = this.x,oldY=this.y,oldVy=this.vy,blocked=this.blocked,wasAirborne=!this.grounded,wasCrouched=this.bodyCrouched;this.blocked=0;this.previousIntegerDelta=this.integerDelta;
+      if(this.exitingVehicle&&wasAirborne) {
+        if(this.vehiclePose<58)this.vehiclePose=58;
+        else if(!(this.phase&(oldVy<0?1:3))){this.vehiclePose++;if(this.vehiclePose>=62)this.vehiclePose=58;}
+      }
       const jumpEdge = this.pendingJump;
       this.pendingJump = jump && !this.lastJump; this.lastJump = jump;
       if (horizontal) this.face = horizontal;
@@ -124,26 +185,29 @@
       this.x += horizontal > 0 ? (blocked&0x400?0:1 + 0x6800 / 65536) : horizontal < 0 ? (blocked&0x200?0:-2 + 0x97ff / 65536) : 0;
       this.x = Math.max(this.camera + 10, Math.min(this.data.width - 16, this.x));
       if (this.grounded) {
-        this.grounded = this.support(false);
+        this.grounded = this.support(false)||!!this.vehicleTop;
         if (this.grounded && jumpEdge) { this.grounded = false; this.vy = -6; }
-        else if (!this.grounded) this.vy = 0;
+        else if (!this.grounded) {this.vy = 0;if(this.vehicleStanding)this.lifeMode=4;}
       }
+      this.vehicleTop=false;
       if (!this.grounded) {
         // $01:8254: add $4000 to the velocity fraction, cap at +6.
         this.vy = Math.min(6, this.vy + 0.25);
         this.y += this.vy;
-        if (this.vy >= 0 && this.support(true)) { this.grounded = true; this.vy = 0; }
+        if (!this.lifeMode&&this.vy >= 0 && this.support(true)) { this.grounded = true; this.vy = 0; }
       }
+      if(!this.grounded)this.vehicleStanding=false;
       this.renderCamera = this.camera;
       this.advanceCamera(oldX);
       const aerial=this.bodyAirborne||!this.grounded;
       this.cacheContact(oldX,oldY,aerial?40:wasCrouched?14:35,aerial?13:0);
       this.bodyAirborne=wasAirborne;
       this.bodyCrouched=down&&this.grounded&&!horizontal;
+      this.integerDelta=Math.floor(this.x)-Math.floor(oldX);
       return { worldX: this.x, x: Math.floor(this.x) - this.camera, y: Math.floor(this.y),
         vx: this.x - oldX, vy: this.vy, ground: this.grounded, face: this.face,
         camera: this.camera, renderCamera: this.renderCamera, fallen: this.y >= 288, crouched: down && this.grounded,
-        lifeMode:this.lifeMode,lives:this.lives,invuln:this.grace };
+        lifeMode:this.lifeMode,lives:this.lives,invuln:this.grace,pose:this.lifeMode===4?211:this.exitingVehicle?this.vehiclePose:null };
     }
   }
   root.Stage1Physics = Stage1Physics;

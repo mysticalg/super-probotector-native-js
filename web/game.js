@@ -2,14 +2,15 @@ const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 const stage3ScrollPreview = new URLSearchParams(location.search).get('preview') === 'stage3-scroll';
-const assetVersion='barricade-1';
+const assetVersion='vehicle-1';
 const stage1Layer=document.createElement('canvas');stage1Layer.width=256;stage1Layer.height=224;
 const stage1LayerCtx=stage1Layer.getContext('2d');stage1LayerCtx.imageSmoothingEnabled=false;
 let stage1TurretMeta=null;
+let stage1VehicleMeta=null;
 
 const imageNames = [
   'title', 'stage1-background', 'stage1-foreground', 'player-frames',
-  'projectile-standard', 'stage2-mode7-map', 'stage2-start-marker', 'stage3-entry', 'stage1-actors', 'weapon-sprites', 'weapon-pickups', 'stage1-turrets',
+  'projectile-standard', 'stage2-mode7-map', 'stage2-start-marker', 'stage3-entry', 'stage1-actors', 'weapon-sprites', 'weapon-pickups', 'stage1-turrets', 'stage1-vehicle',
   ...(stage3ScrollPreview ? ['stage3-background-0', 'stage3-foreground-0', 'stage3-background-1', 'stage3-foreground-1'] : [])
 ];
 const images = Object.fromEntries(imageNames.map(name => {
@@ -32,6 +33,7 @@ let weaponSlots = [0, 0];
 let selectedWeaponSlot = 0;
 let bombs = 3;
 fetch(`assets/stage1-turrets.json?v=${assetVersion}`).then(r=>r.json()).then(data=>stage1TurretMeta=data);
+fetch(`assets/stage1-vehicle.json?v=${assetVersion}`).then(r=>r.json()).then(data=>{stage1VehicleMeta=data;if(pendingStart)start();});
 fetch(`assets/stage1-object-data.json?v=${assetVersion}`).then(r => r.json()).then(data => {
   stage1ObjectData = data;
   if (pendingStart) start();
@@ -140,7 +142,7 @@ let stage2World = { x: 0, y: 0 };
 let stage2Shots = [];
 
 function start() {
-  if (!stage1Terrain || !weaponNative || !stage1ObjectData) { pendingStart = true; return; }
+  if (!stage1Terrain || !weaponNative || !stage1ObjectData || !stage1VehicleMeta) { pendingStart = true; return; }
   pendingStart = false;
   stage1Physics = new Stage1Physics(stage1Terrain);
   stage1Weapons = new Stage1Weapons(weaponNative);
@@ -315,7 +317,8 @@ function update() {
     return;
   }
 
-  const movement = stage1Physics.step({ horizontal: dx, jump: keys.has('x'), down: dy > 0 });
+  const movement = stage1Physics.step({ horizontal: dx, jump: keys.has('x'), down: dy > 0,fire:keys.has('z')||keys.has('b'),
+    cannonReady:stage1Weapons.slots.slice(0,10).every(p=>!p.type),phase:stage1Weapons.phase });
   scroll = movement.renderCamera;
   Object.assign(player, { x: movement.x, worldX: movement.worldX, y: movement.y,
     vx: movement.vx, vy: movement.vy, ground: movement.ground, face: movement.face, hidden:movement.hidden });
@@ -330,9 +333,9 @@ function update() {
   if (pressed('shift')) selectedWeaponSlot ^= 1;
   weapon = weaponSlots[selectedWeaponSlot];
   weaponDraws = stage1Weapons.step({ id: weapon, fire: keys.has('z') || keys.has('b'), player,
-    canFire:stage1Physics.lifeMode<7,horizontal: dx, vertical: dy, targets: stage1Encounters.targets });
+    canFire:stage1Physics.lifeMode<7&&!stage1Physics.vehicleMode,cannonShot:stage1Physics.cannonShot,horizontal: dx, vertical: dy, targets: stage1Encounters.targets });
   shots = stage1Weapons.slots.filter(p => p.type).map(p => ({x:p.x,y:p.y,dx:p.vx,dy:p.vy,type:p.type}));
-  const encounter = stage1Encounters.step({camera:movement.camera,player:Object.assign(player,{bounds:stage1Physics.contact?.bounds,flags:movement.hidden?0:stage1Physics.lifeMode>=7?0x8000:player.invuln?3:1}),
+  const encounter = stage1Encounters.step({camera:movement.camera,player:Object.assign(player,{pose:movement.pose??frame-(player.face<0?1:0),bounds:stage1Physics.contact?.bounds,flags:movement.hidden?0:stage1Physics.lifeMode>=7?0x8000:player.invuln||stage1Physics.vehicleMode?3:1}),
     random:stage1Weapons.randomForActors,phase:stage1Weapons.phase-1});
   enemies=encounter.actors;
   for(const pickup of encounter.pickups) {
@@ -340,7 +343,7 @@ function update() {
     else if(pickup.kind===6)player.invuln=512;
     else if(pickup.kind===7)bombs=Math.min(9,bombs+1);
   }
-  if(encounter.damagePlayer&&!player.invuln&&stage1Physics.lifeMode<7) {
+  if(encounter.damagePlayer&&!player.invuln&&!stage1Physics.vehicleMode&&stage1Physics.lifeMode<7) {
     stage1Physics.pendingDamage=true;weaponSlots[selectedWeaponSlot]=0;
   }
   score=stage1Encounters.score;
@@ -350,6 +353,7 @@ function update() {
   frame = pose + (player.face < 0 ? 1 : 0);
   if (dy > 0 && player.ground) frame = 42 + (player.face < 0 ? 1 : 0);
   if(movement.pose!==null&&movement.pose!==undefined)frame=movement.pose;
+  if(stage1Physics.vehicleMode||stage1Physics.justEjected)frame=stage1Physics.vehiclePose+(stage1Physics.vehicleMode===9&&player.face<0?1:0);
   previous = new Set(keys);
 }
 
@@ -386,6 +390,10 @@ function drawStage1() {
       stage1LayerCtx.drawImage(images['stage1-turrets'],entry.x,entry.y,entry.width,entry.height,left,patch.y,entry.width,entry.height);
     }
     ctx.drawImage(stage1Layer,0,0);
+  }
+  for(const a of enemies)if(a.type===9&&a.vehicleVisible&&a.state<4) {
+    const entry=stage1VehicleMeta?.frames[a.vehicleImage];
+    if(entry&&images['stage1-vehicle'].naturalWidth)ctx.drawImage(images['stage1-vehicle'],entry.x,entry.y,96,64,Math.floor(a.x)-8,Math.floor(a.y)-40,96,64);
   }
   if(!player.hidden)drawPlayerAt(player.x, player.y);
   drawShots();
@@ -482,6 +490,7 @@ window.render_game_to_text = () => JSON.stringify({
   enemies: enemies.map(e => ({ type:e.type,slot:e.slot,state:e.state,meta:e.meta,attr:e.attr,x:Math.round(e.x),y:Math.round(e.y),hp:e.hp })), score, lives, weapon, weaponSlots, selectedWeaponSlot, bombs, stage2Choice,
   pendingEncounterTypes:stage1Encounters?[...stage1Encounters.pendingTypes]:[],
   life:stage1Physics?{mode:stage1Physics.lifeMode,lives:stage1Physics.lives,grace:stage1Physics.grace}:null,
+  vehicle:stage1Physics?{mode:stage1Physics.vehicleMode,armor:stage1Encounters?.actors.get(0x9c0)?.hp??null}:null,
   stage2World: mode === 'stage2' ? { x: Math.round(stage2World.x), y: Math.round(stage2World.y) } : null,
   stage3Preview: mode === 'stage3-scroll-preview' ? { sample: stage3Sample, capture: stage3Data?.checks[stage3Sample] || null } : null,
   gamepad: { connected: gamepadState.connected, id: gamepadState.id },
