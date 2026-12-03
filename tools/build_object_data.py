@@ -19,10 +19,11 @@ def main():
                           (0xc7ab,2),(0xc7af,2),(0xc7b3,2),(0xc7a3,4),(0xc71f,3),(0xb1ad,6),(0xb1b9,6),(0xb1c5,6),
                           (0xc45f,16),(0xc47f,16),(0xb047,8),(0xb057,10),
                           (0xaf7d,6),(0xaf89,6),(0xaf95,6),(0xafa1,6),(0xc833,3),
-                          (0xac72,3),(0xac78,8),(0xac88,16),(0xac98,8),(0xc839,8),(0xc849,8)]:
+                          (0xac72,3),(0xac78,8),(0xac88,16),(0xac98,8),(0xc839,8),(0xc849,8),
+                          (0xc82d,3),(0xc7f3,3)]:
         tables[f'{address:04X}']=[w(address+i*2)for i in range(count)]
-    sequences={};metas={15:[0xb0b9,0xb0d2],17:[0xb374,0xb3c1],10:[],18:[],19:[],23:[],24:[0xaf55],27:[],29:[],30:[],45:[]}
-    starts={15:[0xb183],10:[0xafad,0xafc7],17:[],18:[],19:[0xb295],23:[],24:[],27:[],29:[0xc4df,0xc527,0xc569,0xc5ab,0xc5ed,0xc5ff,0xc683,0xc69b,0xc6ad],30:[0xc725,0xc763,0xc789,0xc79d],45:[0xc5c9]}
+    sequences={};metas={15:[0xb0b9,0xb0d2],17:[0xb374,0xb3c1],10:[0xb16d,0xb427],18:[],19:[],23:[],24:[0xaf55],27:[],29:[],30:[],43:[0xaea5],45:[],46:[],48:[],49:[],50:[]}
+    starts={15:[0xb183],10:[0xafad,0xafc7],17:[],18:[],19:[0xb295],23:[],24:[],27:[],29:[0xc4df,0xc527,0xc569,0xc5ab,0xc5ed,0xc5ff,0xc683,0xc69b,0xc6ad],30:[0xc725,0xc763,0xc789,0xc79d],45:[0xc5c9],46:[0xc7f9],48:[0xc7f9],49:[0xc4df,0xc5ab,0xc7f9],50:[0xc813]}
     for kind,pointers in starts.items():
         for start in pointers:
             address=start
@@ -54,7 +55,8 @@ def main():
     angles=list(rom[offset(0x05f6ad):offset(0x05f6ad)+256])
     data={'romSha256':EXPECTED,'tables':tables,'sequences':sequences,'metas':{str(k):sorted(set(v))for k,v in metas.items()},'enemyVectors':enemy_vectors,'angleLookup':angles,
           'variants':[{'type':16,'meta':m,'attr':0x3e00,'sourceType':17}for m in sorted(set(tables['B1AD']))]+
-                     [{'type':16,'meta':0xb1eb,'attr':0x3400,'sourceType':53}]}
+                     [{'type':16,'meta':0xb1eb,'attr':0x3400,'sourceType':53}]+
+                     [{'type':29,'meta':m,'attr':attr,'sourceType':50}for m in sorted(set(metas[50]))for attr in [0x3200,0x3e00]]}
     (ROOT/'web/assets/stage1-object-data.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
     print('Original sequence records:',len(sequences),'tables:',len(tables))
 

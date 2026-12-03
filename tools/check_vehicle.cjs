@@ -32,7 +32,7 @@ for(const {setup,updates,patches}of reference.scenes) {
       const actual=e.actors.get(slot);
       assert.deepEqual([actual.type,actual.x,actual.y,actual.meta,actual.attr,actual.state,actual.flags,actual.hp,actual.vx,actual.vy,actual.seq,actual.timer],
         [a[8],signed(a[5])+a[4]/65536,signed(a[7])+a[6]/65536,a[0],a[1],a[9],a[11],signed(a[3]),signed(a[13])+a[12]/65536,signed(a[15])+a[14]/65536,a[16],signed(a[17])],`${label}: actor $${slot.toString(16)}`);
-      if(actual.type===9)assert.deepEqual([actual.animPointer,actual.driveMode],[a[29],a[26]],`${label}: vehicle controls`);
+      if(actual.type===9){assert.deepEqual([actual.animPointer,actual.driveMode],[a[29],a[26]],`${label}: vehicle controls`);assert.equal(actual.vehicleWindow,f.window,`${label}: native vehicle HDMA offset`);}
       if(actual.meta)assert.ok(art.frames[[actual.type,actual.meta,actual.attr].join('-')],`${label}: original actor art`);
       actorStates++;
     }

@@ -19,7 +19,7 @@ for(const setup of [{name:'parked',frames:80,x:128,y:200},
   const projectiles=()=>Array.from({length:20},(_,i)=>Array.from({length:16},(_,j)=>w(0xac0+i*32+j*2)));
   const actors=()=>{const rows=[];for(let slot=0x280;slot<0xac0;slot+=64)if(w(slot+16))rows.push([slot,...Array.from({length:32},(_,i)=>w(slot+i*2))]);return rows;};
   const snapshot=()=>({phase,early,random,before,beforeActors,player:Array.from({length:32},(_,i)=>w(0x200+i*2)),projectiles:projectiles(),
-    cameraDelta:w(0x1506),poseBase:w(0x1500),scroll:w(0x1380),backgroundScroll:w(0x13c0),vehicleGlobals:[w(0x1658),w(0x165a),w(0x165c)],window:w(0x13807),actors:actors()});
+    cameraDelta:w(0x1506),poseBase:w(0x1500),scroll:w(0x1380),backgroundScroll:w(0x13c0),vehicleGlobals:[w(0x1658),w(0x165a),w(0x165c)],window:w(0x3807),actors:actors()});
   r.hook(c=>{
     if(r.pc===0xfe1a)patches.push({frame:frames.length,phase:w(0x78),address:c.br[0],pointer:c.br[2],columns:w(2),count:w(8)});
     if(r.pc===0xe8ef){

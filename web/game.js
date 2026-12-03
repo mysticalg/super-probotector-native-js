@@ -2,7 +2,7 @@ const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 const stage3ScrollPreview = new URLSearchParams(location.search).get('preview') === 'stage3-scroll';
-const assetVersion='machine-1';
+const assetVersion='late-enemies-1';
 const stage1Layer=document.createElement('canvas');stage1Layer.width=256;stage1Layer.height=224;
 const stage1LayerCtx=stage1Layer.getContext('2d');stage1LayerCtx.imageSmoothingEnabled=false;
 let stage1TurretMeta=null;
@@ -414,13 +414,18 @@ function drawMachineLayer(layer) {
   const e=stage1Encounters,h=(e.machineActive?e.machineH:e.backgroundMode===1?Math.floor(scroll/8):0)&511,v=(e.machineActive?e.machineV:0)&255;
   for(const x of [-h,512-h])for(const y of [-v,256-v])ctx.drawImage(layer,x,y);
 }
+function drawDefaultBackground(name) {
+  const source=images[name];if(!source.naturalWidth)return;
+  const x=Math.floor(scroll/8)%(source.width-256);
+  // $7E:3800 HDMA: 127+28 lines, then a separate vehicle offset.
+  // The tank is drawn from its original layer separately when present.
+  ctx.drawImage(source,x,0,256,155,0,0,256,155);
+  ctx.drawImage(source,0,155,256,69,0,155,256,69);
+}
 function drawStage1() {
   ctx.fillStyle = '#060812'; ctx.fillRect(0, 0, 256, 224);
   if(backgroundCustom)drawMachineLayer(machineLayer);
-  else if (images['stage1-background'].complete) {
-    const width = images['stage1-background'].width, x = Math.floor(scroll / 8) % (width - 256);
-    ctx.drawImage(images['stage1-background'], x, 0, 256, 224, 0, 0, 256, 224);
-  }
+  else drawDefaultBackground('stage1-background');
   if (images['stage1-foreground'].complete) {
     const width = images['stage1-foreground'].width, x = Math.min(scroll, width - 256);
     stage1LayerCtx.clearRect(0,0,256,224);
@@ -437,7 +442,7 @@ function drawStage1() {
     ctx.drawImage(stage1Layer,0,0);
   }
   if(backgroundCustom)drawMachineLayer(machineHighLayer);
-  else if(images['stage1-background-high'].naturalWidth){const x=Math.floor(scroll/8)%(images['stage1-background-high'].width-256);ctx.drawImage(images['stage1-background-high'],x,0,256,224,0,0,256,224);}
+  else drawDefaultBackground('stage1-background-high');
   for(const a of enemies)if(a.type===9&&a.vehicleVisible&&a.state<4) {
     const entry=stage1VehicleMeta?.frames[a.vehicleImage];
     if(entry&&images['stage1-vehicle'].naturalWidth)ctx.drawImage(images['stage1-vehicle'],entry.x,entry.y,96,64,Math.floor(a.x)-8,Math.floor(a.y)-40,96,64);

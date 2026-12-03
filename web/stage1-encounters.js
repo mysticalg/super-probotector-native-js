@@ -23,6 +23,10 @@
       }
       return null;
     }
+    allocateDown(type,start,props={}) {
+      for(let slot=start;slot>=0x300;slot-=64)if(!this.actors.has(slot))return this.allocate(type,slot,slot+64,props);
+      return null;
+    }
     animate(a) {
       if(!a.seq)return;
       a.timer--;
@@ -122,6 +126,14 @@
     }
     soldier(a) { // $01:B915-$BA97, walking and aimed straight fire.
       if(a.hp<0||a.extra<0){this.dead(a);return;}
+      if(a.state===4){ // $01:BB9A: leave the rooftop after the native delay.
+        if(--a.wait<0){a.timer=a.seq=0;a.vy=-2+(a.vy-Math.floor(a.vy));a.state=5;a.meta=a.face?0xb427:0xb16d;}return;
+      }
+      if(a.state===5){ // $01:BBB6: fall from the roof into the ordinary walk path.
+        if(Math.floor(a.y)>200){a.y=200+(a.y-Math.floor(a.y));a.state=1;a.seq=0xafad;a.vy=0;}
+        else a.vy+=.1875+1/65536;
+        return;
+      }
       if(a.state===2) {
         if(a.x>=32&&a.x<208&&--a.wait<0) {
           a.wait=6;a.vx=0;a.seq=0xafc7;a.state=3;
@@ -328,7 +340,9 @@
     }
     patchAt(address,pointer) {
       const localX=(address&31)*8+(address&1024?256:0),localY=((address&1023)>>5)*8;
-      const worldX=(this.camera&~511)+localX;
+      let worldX=(this.camera&~511)+localX;
+      // A native 512px tilemap ring can wrap forward across the loaded pages.
+      if(worldX+128<=this.camera)worldX+=512;
       this.patches.push({address,pointer,worldX,y:localY});
     }
     barricade(a) { // $01:C2F7-$C514
@@ -403,6 +417,94 @@
       a.vy+=.75;
       if(!a.seq){a.remove=true;return;}
       a.attr=this.data.sequences[a.seq].left;
+    }
+    roof(a) { // $01:D58F-$D659, infantry above the sniper-triggered collapse.
+      if(!a.state){a.state=1;a.flags=3;a.spawnTimer=3;a.fxWidth=63;a.fxHeight=31;return;}
+      if(a.state===1){
+        const sniper=this.actors.get(0x900);if(sniper?.type!==23)return;
+        if(sniper.hp<0){a.state=2;a.scriptPointer=0xc859;a.patchAddress=0x4418;a.wait=96;return;}
+        if(!--a.spawnTimer){
+          a.spawnTimer=((this.random[1]>>>8)&63)+33;
+          const x=Math.floor(a.x)+25,left=x>=128;
+          this.allocateDown(10,0x700,{x,y:104,hp:0,attr:0x3400,flags:0x81f,width:16,height:-32,state:4,
+            wait:12,extra:3,face:left?2:0,vx:left?-2+0x97ff/65536:1+0xa800/65536,seq:0xafad});
+        }return;
+      }
+      if(a.state===2||a.state===3){
+        if((this.phase&3)===2){a.state++;this.machinePatch(a.patchAddress,a.scriptPointer,2,48);a.scriptPointer=0xc865;a.patchAddress=0x4000;}
+        return;
+      }
+      if(a.state===4){this.scriptedExplosion(a);return;}
+      if(!(this.phase&7)){const fx=this.effect(Math.floor(a.x)+(this.random[0]&63),Math.floor(a.y)-(this.random[1]&31)-1,0xc5ab);if(fx)fx.vy=-2;}
+    }
+    bouncingFlame(a) { // $01:D208-$D297, fireball with falling embers.
+      if(!a.state){Object.assign(a,{wait:a.param,flags:3,vy:-3,meta:0xaea5,attr:0x3e00,state:1});return;}
+      a.vy+=0x1900/65536;
+      if(Math.floor(a.y)>192){a.y=192+(a.y-Math.floor(a.y));let speed=-3;if(!--a.wait){a.wait=a.param;speed=-6;}a.vy=speed+(a.vy-Math.floor(a.vy));}
+      if(!(this.phase&3))this.allocateDown(46,0x8c0,{x:Math.floor(a.x),y:Math.floor(a.y),vy:4,flags:13,seq:0xc7f9,attr:0x3e00,width:12,height:-12});
+    }
+    flameBurst(a) { // $01:D199-$D207.
+      if(!a.state){Object.assign(a,{wait:4,flags:1,state:1,burst:0});return;}
+      if(Math.floor(a.x)<-128||Math.floor(a.x)>=288){a.remove=true;return;}
+      if(!a.burst){if(--a.wait)return;a.burst=36;a.wait=this.table('C7F3',this.difficulty);}
+      if(!(this.phase&3)){
+        const child=this.allocateDown(48,0x840,{x:Math.floor(a.x),y:Math.floor(a.y),vx:2.5,vy:-7,flags:13,seq:0xc7f9,attr:0x3e00,width:12,height:-12});
+        if(child)a.burst--;
+      }
+    }
+    ember(a) { // $01:D298-$D2E7, shared falling/burst ember path.
+      if(a.type===48)a.vy+=.1875;
+      if(Math.floor(a.y)<184)return;
+      if(!(a.slot&64)){a.remove=true;return;}
+      const mask=this.random[1]&32768?0:65535;
+      Object.assign(a,{flags:1,type:29,seq:0xc4df,timer:0,vy:-2+(a.vy-Math.floor(a.vy)),vx:s16((this.random[0]&1)^mask)+this.random[0]/65536});
+    }
+    emerging(a) { // $01:D2E8-$D3D9, periodic rising enemy and defeat.
+      if(!a.state){
+        a.period=a.param&255;a.launch=s16((a.param>>>8)|0xff00);a.wait=4;a.state=1;a.hp=this.table('C82D',this.difficulty);a.width=16;a.height=-16;
+        Object.assign(a,{flags:3,timer:0,seq:0xc4df,active:0,vy:-3,y:192,face:0,attr:0x3e00});return;
+      }
+      if(!a.active){
+        if(!a.seq){a.timer=0;a.seq=0xc5ab;a.y=184+(a.y-Math.floor(a.y));a.attr=0x3000;}
+        if(!--a.wait){Object.assign(a,{flags:31,active:1,wait:a.period,vy:a.launch,y:192+(a.y-Math.floor(a.y)),face:a.face+1,seq:0xc7f9,attr:0x3e00});}
+        return;
+      }
+      if(a.hp<0){Object.assign(a,{type:29,face:0,flags:3,meta:0xaea0,attr:0x3200,seq:0xc4df,timer:0});return;}
+      a.vy+=.1875;
+      if(!(this.phase&3)){
+        const x=Math.floor(a.x)-4+(this.random[0]&15),carry=a.x<0&&x>=0?1:0;
+        this.allocateDown(29,0x840,{x,y:Math.floor(a.y)+12+carry,vy:2,flags:1,seq:0xc69b});
+      }
+      if(Math.floor(a.y)>=196)Object.assign(a,{flags:3,timer:0,seq:0xc4df,active:0,vy:-3+(a.vy-Math.floor(a.vy)),y:192+(a.y-Math.floor(a.y)),face:0,attr:0x3e00});
+    }
+    burningDebris(a) { // $01:D3DA-$D40A.
+      if(a.hp>=0){a.vy+=.125;if(Math.floor(a.y)<204)return;a.vy=-2+(a.vy-Math.floor(a.vy));}
+      Object.assign(a,{flags:1,seq:0xc5ab,type:29,timer:0});
+    }
+    debrisRain(a) { // $01:D40B-$D4CB.
+      if(!a.flags){a.flags=3;a.wait=65535;return;}
+      a.wait=(a.wait+1)&65535;if(Math.floor(a.x)<48){a.remove=true;return;}
+      a.launch=a.wait&256?-3:-7;
+      if(this.phase&1)return;
+      const slotProps={x:Math.floor(a.x),y:Math.floor(a.y),vy:(this.random[0]&7)+a.launch+1,
+        vx:s16((this.random[0]&1)^(this.random[1]&32768?0:65535))+this.random[0]/65536};
+      for(let slot=0x840;slot>=0x300;slot-=64)if(!this.actors.has(slot)){
+        this.allocate(slot&64?29:50,slot,slot+64,{...slotProps,flags:slot&64?1:31,seq:slot&64?0xc527:0xc813,
+          ...(slot&64?{}:{attr:0x3e00,width:12,height:-12})});break;
+      }
+    }
+    scriptedExplosion(a) { // Shared $01:D65A-$D6D2.
+      if(!--a.wait){a.state++;return;}
+      const fx=this.effect(Math.floor(a.x)-12+(this.random[0]&a.fxWidth),Math.floor(a.y)-12-(this.random[1]&a.fxHeight),0xc527);
+      if(fx){
+        if(fx.slot===0x300)fx.x++;
+        if(!(this.phase&1))fx.seq=0xc5ff;
+        else {
+          const ix=(this.random[0]&14)>>1,iy=((this.random[1]+this.phase)&14)>>1;
+          fx.vx=s16(this.table('C839',iy))+this.table('C849',ix)/65536;fx.vy=s16(this.table('C839',ix))+this.table('C849',iy)/65536;
+          fx.x=Math.floor(a.x)+Math.ceil(a.fxWidth/2);fx.y=Math.floor(a.y)-Math.floor(a.fxHeight/2)-(a.fxHeight&1?0:1);
+        }
+      }
     }
     machinePatch(address,pointer,columns=1,count=8,direct=false) {
       this.machineCommands.push(direct?{address,direct:pointer}:{address,pointer,columns,count});
@@ -568,7 +670,7 @@
       for(const a of this.actors.values())if(a.pendingVehicleImage){a.vehicleImage=a.pendingVehicleImage;delete a.pendingVehicleImage;}
       while(this.eventIndex<this.terrain.events.length&&this.terrain.events[this.eventIndex].trigger<=camera) {
         const event=this.terrain.events[this.eventIndex];
-        if(![2,3,4,5,8,9,11,13,15,17,18,23,30,44,53].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
+        if(![2,3,4,5,8,9,11,13,15,17,18,23,30,43,44,47,49,51,52,53,54].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
         const a=this.allocate(event.type,event.slotStart,event.slotEnd,{x:event.spawnX+camera-event.trigger,y:event.spawnY,param:event.parameter,spawnWorldX:event.trigger+event.spawnX});
         if(!a)break;
         this.eventIndex++;
@@ -605,6 +707,14 @@
         else if(a.type===28)this.machineParticle(a);
         else if(a.type===44)this.fireJet(a);
         else if(a.type===45)this.fireParticle(a);
+        else if(a.type===52)this.roof(a);
+        else if(a.type===43)this.bouncingFlame(a);
+        else if(a.type===47)this.flameBurst(a);
+        else if(a.type===46||a.type===48)this.ember(a);
+        else if(a.type===49)this.emerging(a);
+        else if(a.type===50)this.burningDebris(a);
+        else if(a.type===51)this.debrisRain(a);
+        else if(a.type===54){for(let at=0x280;at<0xac0;at+=64){const target=this.actors.get(at);if(target?.type===a.param){this.actors.delete(at);break;}}a.remove=true;}
         else if(a.type===5){this.physics.autoScroll=true;a.remove=true;}
         else if(a.type===8){
           const snapped=(this.camera+128)&~255,shift=snapped-this.camera;

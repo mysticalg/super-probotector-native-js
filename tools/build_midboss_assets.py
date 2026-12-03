@@ -9,7 +9,7 @@ from build_assets import word,palette,draw_tile
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--rom',type=Path,required=True);ap.add_argument('--captures',type=Path,required=True)
-    ap.add_argument('--reference',type=Path,required=True);args=ap.parse_args()
+    ap.add_argument('--reference',type=Path,required=True);ap.add_argument('--extra-reference',type=Path,action='append',default=[]);args=ap.parse_args()
     rom=args.rom.read_bytes()
     if len(rom)==0x100200:rom=rom[512:]
     if hashlib.sha256(rom).hexdigest()!=EXPECTED:raise ValueError('Wrong ROM')
@@ -19,12 +19,13 @@ def main():
     tiles=b''.join(decompress(rom,p)[0]for p in [0x098000,0x09998e,0x09b32d,0x09cd49])
     pools={1:decompress(rom,0x0ab064)[0]+decompress(rom,0x0acdbc)[0],2:decompress(rom,0x0ac13b)[0]}
     def key(c):return f"{1 if c['address']<0x4800 else 2}-{c.get('pointer',c.get('direct'))}-{c.get('columns',1)}-{c.get('count',8)}"
-    specs={key(c):c for s in ref['scenes']for c in s['patches']}
-    atlas=Image.new('RGBA',(1024,((len(specs)+7)//8)*64));high=Image.new('RGBA',atlas.size);frames={}
+    refs=[ref]+[json.loads(p.read_text())for p in args.extra_reference]
+    specs={key(c):c for document in refs for s in document['scenes']for c in s['patches']}
+    atlas=Image.new('RGBA',(1024,((len(specs)+7)//8)*128));high=Image.new('RGBA',atlas.size);frames={}
     for i,(k,c)in enumerate(specs.items()):
         bg=1 if c['address']<0x4800 else 2;cols=c.get('columns',1);count=min(8,c.get('count',8)//8)
         ids=[c['direct']]if 'direct'in c else [word(rom,offset(0x050000|c['pointer'])+j*2)for j in range(count)]
-        rows=(len(ids)+cols-1)//cols;x0=i%8*128;y0=i//8*64;words=[]
+        rows=(len(ids)+cols-1)//cols;x0=i%8*128;y0=i//8*128;words=[]
         for y in range(rows*4):
             row=[]
             for x in range(cols*4):

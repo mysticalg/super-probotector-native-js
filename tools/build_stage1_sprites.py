@@ -11,11 +11,22 @@ def main():
     ap.add_argument('--rom', type=Path, required=True)
     ap.add_argument('--scout', type=Path, required=True)
     ap.add_argument('--object-data', type=Path)
+    ap.add_argument('--extra-scout',type=Path,action='append',default=[])
+    ap.add_argument('--extra-types',help='Comma-separated actor types admitted from extra surveys')
     a = ap.parse_args()
     rom = a.rom.read_bytes()
     if len(rom) == 0x100200: rom = rom[512:]
     if hashlib.sha256(rom).hexdigest() != EXPECTED: raise ValueError('Wrong ROM')
     survey = json.loads((a.scout / 'scout.json').read_text())
+    for f in survey['art']:f['_captureRoot']=a.scout
+    observed={(f['type'],f['meta'],f['attr'])for f in survey['art']}
+    admitted=set(map(int,a.extra_types.split(',')))if a.extra_types else None
+    for source in a.extra_scout:
+        for frame in json.loads((source/'scout.json').read_text())['art']:
+            if admitted is not None and frame['type']not in admitted:continue
+            key=(frame['type'],frame['meta'],frame['attr'])
+            if key in observed:continue
+            observed.add(key);survey['art'].append({**frame,'_captureRoot':source})
     if a.object_data:
         extra=json.loads(a.object_data.read_text())
         additions=[]
@@ -46,8 +57,8 @@ def main():
         if not 0 < count < 64: raise ValueError('Unexpected native metasprite length')
         key = '-'.join(str(frame[k]) for k in ['type', 'meta', 'attr'])
         capture_key=frame.get('captureKey',key)
-        vram = (a.scout / f'vram-{capture_key}.bin').read_bytes()
-        cgram = (a.scout / f'cgram-{capture_key}.bin').read_bytes()
+        vram = (frame['_captureRoot'] / f'vram-{capture_key}.bin').read_bytes()
+        cgram = (frame['_captureRoot'] / f'cgram-{capture_key}.bin').read_bytes()
         colors = palette(cgram)
         out = Image.new('RGBA', (128, 128))
         parts = []

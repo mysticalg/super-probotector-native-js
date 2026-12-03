@@ -6,7 +6,7 @@ The requested outcome is playable Stage 1 through its actual end boss and clear 
 
 ## Current milestone — incomplete
 
-The latest checkpoint adds the mid-stage machine (entrance, attacks, damage, destruction and camera release) and background-page controllers to the tank, fire jets, barricade, camera controls and body bounds. The details and validation limits are recorded in the dated sections below. Event types still untranslated are 1, 6, 7, 42, 43, 47, 49, 51, 52 and 54. The Stage 1 end boss and actual clear are still absent.
+The latest checkpoint adds rooftop infantry, sniper-triggered roof collapse, later fire/debris encounters and the infantry-generator stop event to the machine, tank, fire jets and barricades. The details and validation limits are recorded in the dated sections below. Event types still untranslated are 1, 6, 7 and 42. The Stage 1 end boss, quake/set-piece transition and actual clear are still absent.
 
 The browser uses a native terrain/movement module translated from the European ROM. It replaces the flat floor and guessed movement speed/gravity. A movement-only reference verifies 491 frames of world X/Y including exact fractional positions: walking before first car contact (174), standing jump (91), running jump (161), left movement (25), and crouch (40). Camera state and captured render scroll also matched during the investigation. Later references extend opening contact/death, but side/ceiling collision, climbing, hanging and all terrain variants remain incomplete or unverified.
 
@@ -14,7 +14,7 @@ Terrain comes from foreground descriptors and the native tile-ID classification 
 
 The asset extractor had assigned the Stage 1 descriptor streams incorrectly. The foreground pool is `$0A:B064` followed by `$0A:CDBC`; the background pool is `$0A:C13B`. All three match their captured destinations (`$5000`, `$7000`, `$B000`). The corrected scenery includes foreground parts omitted by the old extractor and uses the correct background descriptors. Foreground scrolling no longer wraps across the end of the extracted strip or draws a second, incorrectly sized source rectangle over the viewport. Background movement follows the observed 1:8 scroll relationship.
 
-The latest atlas has 214 original actor frames, expanded from captured frames using native metasprites and animation pointers. Metasprites are composited back to front to preserve native OAM priority, including pickup letters. It includes carriers, the car, soldiers, snipers, dogs, debris, enemy shots and explosions. Art coverage does not establish behavior coverage: several pictured actor types still have no translated encounter implementation. The original temporary damage/fall/respawn response has been replaced by the reference-checked life-state implementation described below; complete contact interactions remain open.
+The latest atlas has 306 original actor frames, expanded from captured frames using native metasprites and animation pointers. Metasprites are composited back to front to preserve native OAM priority, including pickup letters. It includes carriers, the car, soldiers, snipers, dogs, debris, enemy shots and explosions. Art coverage does not establish behavior coverage: several pictured actor types still have no translated encounter implementation. The original temporary damage/fall/respawn response has been replaced by the reference-checked life-state implementation described below; complete contact interactions remain open.
 
 The old clear-at-scroll-2600 shortcut was removed. There is currently no implemented end-boss defeat/clear flow. Stage 1 is not complete and the playtest must continue to say so.
 
@@ -212,4 +212,27 @@ python tools/build_turret_assets.py --rom <ROM>
 node tools/check_midboss.cjs
 node tools/check_background.cjs
 node tools/check_midboss_browser.cjs --modules <npm-scratch-directory> --url <playtest-url> --output <report-directory> --captures <local-capture-directory>
+```
+
+## Rooftop infantry and later enemy formations — 2026-12-03
+
+Event 52 translates `$01:D58F-$D659`. While the sniper in slot `$0900` lives, it periodically creates infantry on the roof. Their delayed step-off/fall states translate `$01:BB9A-$BBDC` before returning to the existing walking path. Killing that sniper triggers both original roof tile strips, 96 updates of scripted debris, then the remaining intermittent effects. The shared explosion script is `$01:D65A-$D6D2`. Event 54 translates `$01:9C6D-$9C96`, stopping the first matching actor (the Stage 1 record stops the infantry generator), then removing itself.
+
+Events 43, 47, 49 and 51 now translate `$01:D199-$D4CB`, including emitted actor types 46, 48 and 50. They cover bouncing fireballs with falling embers, timed outward bursts, repeated rising/landing enemies with trailing effects, and burning debris rain. Original periods, velocities/fractions, allocation order, HP, animation sequences and ground/defeat paths are retained. Unshootable emitter/ember flags are retained; the rising enemy and burning debris take weapon damage according to their native flags.
+
+`check_late_enemies.cjs` matches **3,448 completed native updates and 22,182 actor/effect states** across ten controlled scenes: rooftop spawning and sniper defeat, three native emergence parameters and a defeat, fireball/burst/debris cycles and generator stop. It compares positions/fractions, velocities, flags, HP, poses/palettes, sequence timers, control counters, BG commands and original frame availability. Actors are injected at entry, other events skipped, the stationary player protected/repositioned and native RNG supplied. Defeat references inject negative HP at the documented update; no natural full-level or cycle/display timing parity is claimed.
+
+The admitted late-survey actor graphics and native sequences expand the atlas from 214 to **306 original frames**, including the inherited burning-debris frame during its hit/effect conversion. The sprite builder can merge extra captured VRAM/CGRAM sources by explicit actor type. End-boss graphics remain outside this admitted set until their behavior/capture path is implemented. The two original 64×96 roof strips bring the machine/roof atlas to 51 definitions; atlas cells now accommodate their full height. Foreground writes crossing the 512px native ring are projected onto the forward loaded page. The browser fixture checks both parts at world X 1472 and 1536.
+
+Browser tests kill the roof sniper with normal firing input to trigger all collapse states, defeat the rising enemy's full **64 HP** with the ordinary machine gun, damage burning debris, check the fire/burst/emission cycles and all emitted art entries, and verify ember contact damages an unprotected player. Fixture positions are arranged, and players are protected except in the contact test. No enemy HP edits are used in those browser tests. These actors are integrated into their stage records, but the untranslated quake transition still blocks normal progression into the later area; the tests do not establish an end-to-end level run.
+
+Visual inspection also exposed parked tank graphics scrolling into view before the vehicle event. The native `$7E:3800` HDMA table has 127+28 lines of city scrolling followed by the independent lower vehicle offset. The regular background compositor now follows that split, with the original vehicle layer drawn only for its actual actor. The vehicle reference's previously unused `window` snapshot field now reads WRAM `$3807`, and all **760** compared updates additionally match the real HDMA offset. This does not establish every later HDMA/quake effect.
+
+```powershell
+node tools/capture_late_enemies_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> --checkpoint <entry-state.bin> --output reverse-engineering/stage1-late-enemies-reference.json
+python tools/build_object_data.py --rom <ROM>
+python tools/build_stage1_sprites.py --rom <ROM> --scout <early-survey> --extra-scout <late-survey> --extra-types 10,15,16,17,18,19,22,23,24,26,27,28,29,30,43,45,46,48,49,50 --object-data web/assets/stage1-object-data.json
+python tools/build_midboss_assets.py --rom <ROM> --captures <machine-captures> --reference reverse-engineering/stage1-midboss-reference.json --extra-reference reverse-engineering/stage1-late-enemies-reference.json
+node tools/check_late_enemies.cjs
+node tools/check_late_enemies_browser.cjs --modules <npm-scratch-directory> --url <playtest-url> --output <report-directory>
 ```
