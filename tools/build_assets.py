@@ -101,34 +101,11 @@ def main():
     for name,mp,mt in specs:
         im=map_pages(decompress(rom,mp)[0],b''.join(decompress(rom,p)[0] for p in mt),tiles,pals);im.save(assets/f'stage1-{name}.png')
         im.resize((im.width//4,64),Image.Resampling.NEAREST).save(assets/f'stage1-{name}-overview.png')
-    # Player graphics are uploaded dynamically in six strips. $05:B2AF maps animation
-    # IDs to six source offsets and the two region-specific robot metasprites.
-    ram=(cap/'ram.bin').read_bytes();pool=ram[0x10000:0x20000];atlas=Image.new('RGBA',(16*128,16*128));frames={}
-    for fid in range(256):
-        table=offset(0x05b2af)+fid*16
-        sources=[word(rom,table+i*2) for i in range(6)];meta=word(rom,table+12)
-        if not 0x8000<=meta<=0xff00:continue
-        pos=offset(0x060000|meta);n=rom[pos]
-        if not 0<n<=20:continue
-        image=Image.new('RGBA',(128,128));records=[];valid=True
-        for j in range(n):
-            dx,dy,lo,hi=rom[pos+1+j*4:pos+5+j*4];entry=lo|hi<<8
-            tnum=entry&511;large=bool(entry&0x2000);size=16 if large else 8
-            if (tnum&15)>11 or tnum>=32:valid=False;break
-            part=Image.new('RGBA',(size,size))
-            for sy in range(size//8):
-                for sx in range(size//8):
-                    t=tnum+sy*16+sx;slot=(t&15)//2;off=sources[slot]+(t//16)*512+(t&1)*32
-                    if off+32>len(pool):valid=False;break
-                    part.alpha_composite(tile(pool[off:off+32],0,colors[13*16:14*16]),(sx*8,sy*8))
-            if entry&0x4000:part=part.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-            if entry&0x8000:part=part.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-            image.alpha_composite(part,(64+signed(dx),64+signed(dy)))
-            records.append({'x':signed(dx),'y':signed(dy),'tile':tnum,'size':size})
-        if not valid:continue
-        atlas.alpha_composite(image,((fid%16)*128,(fid//16)*128));frames[str(fid)]={'metasprite':f'06:{meta:04X}','sources':sources,'parts':records}
-    atlas.save(assets/'player-frames.png');(assets/'player-frames.json').write_text(json.dumps(frames))
-    captured_background(a.captures/'stage1-entry',rom).save(assets/'title.png')
+    # Preserve independent original facing metasprites and the Mode 7 title logo.
+    from build_player_assets import build as build_players
+    from build_title_assets import build as build_title
+    frames=build_players(rom,cap,assets)
+    build_title(a.captures/'stage1-entry',assets/'title.png')
     captured_background(cap,rom).crop((0,0,256,24)).save(assets/'hud.png')
     stage2cap=a.captures/'stage2-point-select'
     if stage2cap.exists():build_mode7_assets(stage2cap,assets)

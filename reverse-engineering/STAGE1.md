@@ -1,3 +1,9 @@
+## Player controls, bombs, audio and original title repair
+
+See [PLAYER-CONTROLS.md](PLAYER-CONTROLS.md) for the current repair and reproduction commands. Aimed player rows and independent facing metasprites are restored; airborne aimed muzzles match original samples. C or either controller trigger activates the native bomb stock, expansion and damage logic. Original PCM effects are enabled by default. Original ready title and options graphics replace the custom title overlay, with working lives/difficulty/stereo settings.
+
+Verified: 408 muzzle samples, 600 native draw IDs, 112 bomb expansion/damage updates, 14,038 bomb window scanlines, and five 57,344-pixel menu images. Browser fixtures cover both facings and all grounded angles, bomb damage/stock, simulated triggers, options and nonzero audio output. Startup animation, full SFX-driver arbitration/echo, quake/traversal, end-boss/clear and a complete natural Stage 1 run remain unfinished or unverified. Earlier notes below are historical where superseded by this repair.
+
 # Stage 1 continuation
 
 ## Acceptance criteria

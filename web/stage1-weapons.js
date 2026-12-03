@@ -13,9 +13,15 @@
     shiftCamera(amount) { for(const p of this.slots)if(p.type || p.mode)p.x-=amount; }
     aim(player, horizontal, vertical) {
       const left = player.face < 0;
+      if(player.ground===false){
+        const direction=vertical<0?(horizontal?(left?112:16):0):vertical>0?(horizontal?(left?80:48):64):left?96:32;
+        const offset=direction===0?[-4,-48]:direction===16?[4,-44]:direction===112?[-16,-48]:direction===64?[-7,-32]:direction===48?[8,-32]:direction===80?[-16,-32]:left?[-16,-40]:[8,-40];
+        return {direction,x:player.x+offset[0],y:player.y+offset[1]};
+      }
       let key = vertical < 0 ? horizontal ? left ? 'upLeft' : 'upRight' : 'up' : vertical > 0 ? horizontal ? left ? 'downLeft' : 'downRight' : 'down' : left ? 'left' : 'right';
       const muzzle = this.data.muzzles[key];
       let offset = muzzle?.offset || (left ? [-26, -35] : [16, -35]);
+      if(key==='up'&&left)offset=[-7,-64];
       if (key === 'down' && left) offset = [-34, -14];
       return { direction: key === 'down' && left ? 96 : muzzle?.direction ?? (left ? 96 : 32), x: player.x + offset[0], y: player.y + offset[1] };
     }
@@ -88,11 +94,11 @@
     }
     step({ id=0, fire=false, canFire=true, cannonShot=null, player={x:56,y:200,face:1}, horizontal=0, vertical=0, targets=[] }={}) {
       this.phase++; this.time++; const logical=this.phase-1;
-      this.draws=[];
+      this.draws=[];this.justFired=false;
       if (this.cooldown>0) this.cooldown--;
       const aim=this.aim(player,horizontal,vertical);
       if(cannonShot&&this.slots.slice(0,10).every(p=>!p.type))this.make(0,{type:7,x:cannonShot.x,y:cannonShot.y,sprite:0x3348,damage:16,hit:-1,aux:64});
-      if (this.held && canFire && !this.cooldown) { this.emit(id,aim,logical); this.cooldown=this.data.cadence[id]; }
+      if (this.held && canFire && !this.cooldown) { const before=this.slots.map(p=>p.type);this.emit(id,aim,logical);this.justFired=this.slots.some((p,i)=>p.type&&!before[i]); this.cooldown=this.data.cadence[id]; }
       this.held=fire&&canFire;
       for (let i=0; i<this.slots.length; i++) {
         const p=this.slots[i]; if(!p.type)continue;

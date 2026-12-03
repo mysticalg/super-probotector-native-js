@@ -28,6 +28,7 @@
       } else this.acceptKey = null;
       this.acceptHeld = held(0);
       if (held(3) || held(4) || held(5)) keys.add('shift');
+      if (held(6) || held(7)) keys.add('c');
       if (held(8)) keys.add('r');
       if (held(9)) {
         if (!this.startHeld) this.startKey = menu ? 'enter' : 'escape';

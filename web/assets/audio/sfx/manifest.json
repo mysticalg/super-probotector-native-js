@@ -1,0 +1,91 @@
+{
+  "romSha256": "2b1ca521975c3010650fd2055be8c6b964ea4eff765ad03198ac71995285fee7",
+  "sampleRate": 32000,
+  "source": "Original SPC program and BRR data rendered offline by SnesJs b904fdb; music stop command $80; complete DSP mix. Provider does not implement hardware echo. No emulator in browser.",
+  "sounds": {
+    "1": {
+      "file": "sfx-01.wav",
+      "voiceMask": 64,
+      "samples": 11265,
+      "peak": 0.134552001953125
+    },
+    "4": {
+      "file": "sfx-04.wav",
+      "voiceMask": 64,
+      "samples": 12596,
+      "peak": 0.203704833984375
+    },
+    "5": {
+      "file": "sfx-05.wav",
+      "voiceMask": 64,
+      "samples": 38317,
+      "peak": 0.101104736328125
+    },
+    "7": {
+      "file": "sfx-07.wav",
+      "voiceMask": 64,
+      "samples": 26147,
+      "peak": 0.177947998046875
+    },
+    "8": {
+      "file": "sfx-08.wav",
+      "voiceMask": 64,
+      "samples": 23340,
+      "peak": 0.12640380859375
+    },
+    "9": {
+      "file": "sfx-09.wav",
+      "voiceMask": 64,
+      "samples": 17138,
+      "peak": 0.156219482421875
+    },
+    "10": {
+      "file": "sfx-0a.wav",
+      "voiceMask": 64,
+      "samples": 17578,
+      "peak": 0.23052978515625
+    },
+    "11": {
+      "file": "sfx-0b.wav",
+      "voiceMask": 64,
+      "samples": 12447,
+      "peak": 0.177032470703125
+    },
+    "18": {
+      "file": "sfx-12.wav",
+      "voiceMask": 64,
+      "samples": 24188,
+      "peak": 0.224517822265625
+    },
+    "48": {
+      "file": "sfx-30.wav",
+      "voiceMask": 64,
+      "samples": 35641,
+      "peak": 0.50079345703125
+    },
+    "63": {
+      "file": "sfx-3f.wav",
+      "voiceMask": 64,
+      "samples": 31043,
+      "peak": 0.682769775390625
+    },
+    "66": {
+      "file": "sfx-42.wav",
+      "voiceMask": 192,
+      "samples": 36524,
+      "peak": 0.9921875
+    },
+    "67": {
+      "file": "sfx-43.wav",
+      "voiceMask": 192,
+      "samples": 47549,
+      "peak": 0.593902587890625
+    },
+    "90": {
+      "file": "sfx-5a.wav",
+      "voiceMask": 192,
+      "samples": 137597,
+      "peak": 0.9921875
+    }
+  }
+}

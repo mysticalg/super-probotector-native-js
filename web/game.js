@@ -2,7 +2,13 @@ const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 const stage3ScrollPreview = new URLSearchParams(location.search).get('preview') === 'stage3-scroll';
-const assetVersion='late-enemies-1';
+const assetVersion='aim-bomb-title-1';
+const sfx=new NativeSfx(assetVersion);
+const playerAnimation=new Stage1PlayerAnimation();
+const stage1Bomb=new Stage1Bomb();
+let bombNative=null;fetch(`assets/bomb-native.json?v=${assetVersion}`).then(r=>r.json()).then(d=>bombNative=d);
+addEventListener('pointerdown',()=>sfx.unlock());
+document.querySelector('#sfx-toggle').onclick=()=>{sfx.setEnabled(!sfx.enabled);document.querySelector('#sfx-toggle').textContent=`Sound effects: ${sfx.enabled?'on':'off'}`;};
 const stage1Layer=document.createElement('canvas');stage1Layer.width=256;stage1Layer.height=224;
 const stage1LayerCtx=stage1Layer.getContext('2d');stage1LayerCtx.imageSmoothingEnabled=false;
 let stage1TurretMeta=null;
@@ -17,7 +23,7 @@ const machineHighCtx=machineHighLayer.getContext('2d');machineHighCtx.imageSmoot
 let backgroundCustom=false;
 
 const imageNames = [
-  'title', 'stage1-background', 'stage1-foreground', 'player-frames',
+  'title', 'title-choice1','title-choice2','title-choice3','title-options','title-font', 'stage1-background', 'stage1-foreground', 'player-frames',
   'projectile-standard', 'stage2-mode7-map', 'stage2-start-marker', 'stage3-entry', 'stage1-actors', 'weapon-sprites', 'weapon-pickups', 'stage1-turrets', 'stage1-vehicle',
   'stage1-machine','stage1-machine-high','stage1-machine-background','stage1-machine-background-high','stage1-background-high','stage1-foreground-high','stage1-turrets-high',
   ...(stage3ScrollPreview ? ['stage3-background-0', 'stage3-foreground-0', 'stage3-background-1', 'stage3-foreground-1'] : [])
@@ -41,7 +47,7 @@ let stage1ObjectData = null;
 let stage1Encounters = null;
 let weaponSlots = [0, 0];
 let selectedWeaponSlot = 0;
-let bombs = 3;
+let bombs = 1;
 fetch(`assets/stage1-turrets.json?v=${assetVersion}`).then(r=>r.json()).then(data=>stage1TurretMeta=data);
 fetch(`assets/stage1-vehicle.json?v=${assetVersion}`).then(r=>r.json()).then(data=>{stage1VehicleMeta=data;if(pendingStart)start();});
 fetch(`assets/stage1-machine.json?v=${assetVersion}`).then(r=>r.json()).then(data=>{stage1MachineMeta=data;if(pendingStart)start();});
@@ -81,7 +87,7 @@ if (stage3ScrollPreview) {
   }).then(data => { stage3Data = data; selectStage3Sample(0); })
     .catch(() => researchStatus.textContent = 'Stage 3 preview could not load. Serve the web folder over HTTP and reload.');
 }
-fetch('assets/player-frames.json').then(r => r.json()).then(v => playerFrameMeta = v);
+fetch(`assets/player-frames.json?v=${assetVersion}`).then(r => r.json()).then(v => playerFrameMeta = v);
 fetch('assets/stage2-mode7.json').then(r => r.json()).then(v => {
   stage2Data = v;
   // Local-only entry point for checking extracted Mode 7 rendering without a
@@ -111,6 +117,7 @@ let gamepadState = { connected: false, id: '' };
 let gamepadLabel = '';
 let previous = new Set();
 onkeydown = event => {
+  sfx.unlock();
   const key = event.key.toLowerCase();
   keyboardKeys.add(key);
   keys.add(key);
@@ -123,6 +130,8 @@ function pollGamepad() {
   let pads = [];
   try { pads = navigator.getGamepads?.() || []; } catch (_) { /* Browser may disable this API. */ }
   gamepadState = gamepadInput.sample(pads, mode);
+  if(gamepadState.keys.size)sfx.unlock();
+  document.querySelector('#sound-status').textContent=mode==='play'&&sfx.enabled&&sfx.context?.state!=='running'?'Sound is on. Click the game once to enable browser audio.':'';
   keys.clear();
   for (const key of keyboardKeys) keys.add(key);
   for (const key of gamepadState.keys) keys.add(key);
@@ -148,6 +157,7 @@ let weapon = 0;
 let fireCooldown = 0;
 let menuChoice = 0;
 let difficulty = 1;
+let titleOptions=false;let optionChoice=0;let initialLives=3;let stereo=true;let menuNotice='';
 let stage2Choice = 1;
 let stage2World = { x: 0, y: 0 };
 let stage2Shots = [];
@@ -155,16 +165,16 @@ let stage2Shots = [];
 function start() {
   if (!stage1Terrain || !weaponNative || !stage1ObjectData || !stage1VehicleMeta || !stage1MachineMeta || !Object.values(images).every(i=>i.naturalWidth)) { pendingStart = true; return; }
   pendingStart = false;
-  stage1Physics = new Stage1Physics(stage1Terrain);
+  stage1Physics = new Stage1Physics(stage1Terrain);stage1Physics.lives=initialLives;
   stage1Weapons = new Stage1Weapons(weaponNative);
   stage1Encounters = new Stage1Encounters(stage1ObjectData, stage1Terrain, stage1Physics, difficulty);
   backgroundCustom=false;machineCtx.clearRect(0,0,512,256);machineHighCtx.clearRect(0,0,512,256);
-  weaponSlots = [0, 0]; selectedWeaponSlot = 0; bombs = 3;
+  weaponSlots = [0, 0]; selectedWeaponSlot = 0; stage1Bomb.reset();playerAnimation.reset();bombs=stage1Bomb.stock;
   weaponDraws = [];
   mode = 'play';
   scroll = 0;
   score = 0;
-  lives = 3;
+  lives = initialLives;
   stage = 1;
   weapon = 0;
   tick = 0;
@@ -241,7 +251,7 @@ function renderMode7(config, camera = null) {
 }
 function drawPlayerAt(x, y) {
   if (!images['player-frames'].complete) return;
-  const id = playerFrameMeta[String(frame)] ? frame : 0;
+  const id = (playerFrameMeta[String(frame)] ? frame : 0)+(player.face<0?256:0);
   ctx.drawImage(images['player-frames'], (id % 16) * 128, Math.floor(id / 16) * 128, 128, 128, x - 64, y - 64, 128, 128);
 }
 function update() {
@@ -259,16 +269,29 @@ function update() {
   }
 
   if (mode === 'title') {
-    if (pressed('arrowup')) menuChoice = (menuChoice + 3) % 4;
-    if (pressed('arrowdown')) menuChoice = (menuChoice + 1) % 4;
-    if (pressed('arrowleft') && menuChoice === 3) difficulty = (difficulty + 2) % 3;
-    if (pressed('arrowright') && menuChoice === 3) difficulty = (difficulty + 1) % 3;
-    if (pressed('enter') || pressed('z') || pressed('b')) {
-      if (menuChoice === 3) difficulty = (difficulty + 1) % 3;
-      else start();
+    if(titleOptions){
+      if(pressed('arrowup')){optionChoice=(optionChoice+3)%4;sfx.play(1);}
+      if(pressed('arrowdown')){optionChoice=(optionChoice+1)%4;sfx.play(1);}
+      const change=pressed('arrowright')?1:pressed('arrowleft')?-1:0;
+      if(change){
+        if(optionChoice===0)initialLives=[3,5,7][([3,5,7].indexOf(initialLives)+change+3)%3];
+        else if(optionChoice===1)difficulty=(difficulty+change+3)%3;
+        else if(optionChoice===2){stereo=!stereo;sfx.setStereo(stereo);}
+        sfx.play(1);
+      }
+      if(pressed('escape')||optionChoice===3&&pressed('enter'))titleOptions=false;
+      document.querySelector('#menu-status').textContent='Options: Up/Down selects; Left/Right changes; select EXIT to return.';
+    }else{
+      if(pressed('arrowup')){menuChoice=(menuChoice+3)%4;sfx.play(1);}
+      if(pressed('arrowdown')){menuChoice=(menuChoice+1)%4;sfx.play(1);}
+      if(pressed('enter')||pressed('z')||pressed('b')){
+        if(menuChoice===3){titleOptions=true;optionChoice=0;}
+        else if(menuChoice===0){document.querySelector('#menu-status').textContent='';start();}
+        else menuNotice='Two-player modes are not implemented yet. Select 1 PLAYER.';
+      }
+      document.querySelector('#menu-status').textContent=menuNotice;
     }
-    previous = new Set(keys);
-    return;
+    previous=new Set(keys);return;
   }
   if (pressed('r')) { start(); previous = new Set(keys); return; }
   if (mode === 'game-over') {
@@ -324,16 +347,19 @@ function update() {
     for (const shot of stage2Shots) { shot.x += shot.dx; shot.y += shot.dy; }
     stage2Shots = stage2Shots.filter(s => s.x >= 0 && s.x <= 1024 && s.y >= 0 && s.y <= 1024);
     const pose = dx ? [2, 4, 6, 4][(tick >> 3) % 4] : 0;
-    frame = pose + (player.face < 0 ? 1 : 0);
+    frame = pose;
     previous = new Set(keys);
     return;
   }
 
+  const oldCamera=stage1Physics.camera,oldLifeMode=stage1Physics.lifeMode;
+  if(pressed('c')&&stage1Bomb.use({x:player.x,y:player.y,canUse:stage1Physics.lifeMode<7&&!player.hidden})){sfx.play(0x5a);}
   const movement = stage1Physics.step({ horizontal: dx, jump: keys.has('x'), down: dy > 0,fire:keys.has('z')||keys.has('b'),
     cannonReady:stage1Weapons.slots.slice(0,10).every(p=>!p.type),phase:stage1Weapons.phase });
   scroll = movement.renderCamera;
   Object.assign(player, { x: movement.x, worldX: movement.worldX, y: movement.y,
     vx: movement.vx, vy: movement.vy, ground: movement.ground, face: movement.face, hidden:movement.hidden });
+  if(oldLifeMode<7&&stage1Physics.lifeMode>=7)sfx.play(movement.y>=248?0x43:0x3f);
   lives=movement.lives;
   player.invuln=Math.max(Math.max(0,player.invuln-1),movement.invuln);
   player.aim = dy;
@@ -346,15 +372,19 @@ function update() {
   weapon = weaponSlots[selectedWeaponSlot];
   weaponDraws = stage1Weapons.step({ id: weapon, fire: keys.has('z') || keys.has('b'), player,
     canFire:stage1Physics.lifeMode<7&&!stage1Physics.vehicleMode,cannonShot:stage1Physics.cannonShot,horizontal: dx, vertical: dy, targets: stage1Encounters.targets });
+  if(stage1Weapons.justFired)sfx.play([4,9,7,8,10,5][weapon]);
+  else if(weapon===4&&stage1Weapons.held&&!(stage1Weapons.phase&15))sfx.play(10);
+  stage1Bomb.step({phase:stage1Weapons.phase-1,cameraDelta:movement.camera-oldCamera,actors:stage1Encounters.targets});bombs=stage1Bomb.stock;
   shots = stage1Weapons.slots.filter(p => p.type).map(p => ({x:p.x,y:p.y,dx:p.vx,dy:p.vy,type:p.type}));
-  const encounter = stage1Encounters.step({camera:movement.camera,player:Object.assign(player,{pose:movement.pose??frame-(player.face<0?1:0),bounds:stage1Physics.contact?.bounds,flags:movement.hidden?0:stage1Physics.lifeMode>=7?0x8000:player.invuln||stage1Physics.vehicleMode?3:1}),
+  const encounter = stage1Encounters.step({camera:movement.camera,player:Object.assign(player,{pose:movement.pose??frame,bounds:stage1Physics.contact?.bounds,flags:movement.hidden?0:stage1Physics.lifeMode>=7?0x8000:player.invuln||stage1Physics.vehicleMode?3:1}),
     random:stage1Weapons.randomForActors,phase:stage1Weapons.phase-1});
+  for(const id of new Set(stage1Encounters.sounds))sfx.play(id);
   enemies=encounter.actors;
   updateBackgroundLayers();
   for(const pickup of encounter.pickups) {
     if(pickup.id!==null)weaponSlots[selectedWeaponSlot]=pickup.id;
     else if(pickup.kind===6)player.invuln=512;
-    else if(pickup.kind===7)bombs=Math.min(9,bombs+1);
+    else if(pickup.kind===7){stage1Bomb.stock=Math.min(9,stage1Bomb.stock+1);bombs=stage1Bomb.stock;}
   }
   if(encounter.damagePlayer&&!player.invuln&&!stage1Physics.vehicleMode&&stage1Physics.lifeMode<7) {
     stage1Physics.pendingDamage=true;weaponSlots[selectedWeaponSlot]=0;
@@ -362,22 +392,34 @@ function update() {
   score=stage1Encounters.score;
   // Stage clear must come from the end-boss defeat sequence. Distance alone
   // is not a completion condition; the old 2,600px shortcut was incorrect.
-  const pose = player.ground ? (dx ? [0, 2, 4, 6, 8, 10][(tick >> 3) % 6] : 0) : [58, 59, 60, 61][(tick >> 1) % 4];
-  frame = pose + (player.face < 0 ? 1 : 0);
-  if (dy > 0 && player.ground) frame = 42 + (player.face < 0 ? 1 : 0);
-  if(movement.pose!==null&&movement.pose!==undefined)frame=movement.pose;
-  if(stage1Physics.vehicleMode||stage1Physics.justEjected)frame=stage1Physics.vehiclePose+(stage1Physics.vehicleMode===9&&player.face<0?1:0);
+  frame=playerAnimation.step({ground:player.ground,horizontal:dx,vertical:dy,phase:stage1Weapons.phase-1,vy:player.vy,fired:stage1Weapons.justFired,
+    override:stage1Physics.vehicleMode||stage1Physics.justEjected?stage1Physics.vehiclePose:movement.pose??null});
   previous = new Set(keys);
 }
 
 function drawTitle() {
-  if (images.title.complete) ctx.drawImage(images.title, 0, 0, 256, 224);
-  ctx.fillStyle = '#fff'; ctx.font = '8px monospace';
-  ctx.fillText('SUPER PROBOTECTOR', 70, 28);
-  for (let i = 0; i < 4; i++) {
-    ctx.fillStyle = i === menuChoice ? '#fff' : '#9da5bd';
-    ctx.fillText(['1 PLAYER', '2 PLAYERS A', '2 PLAYERS B', `OPTIONS  ${['EASY', 'NORMAL', 'HARD'][difficulty]}`][i], 87, 148 + i * 12);
+  const image=images[titleOptions?'title-options':menuChoice?`title-choice${menuChoice}`:'title'];
+  if(titleOptions){
+    ctx.fillStyle='#000';ctx.fillRect(0,0,256,224);
+    titleText('OPTION MODE',80,64,1);
+    for(const[i,label]of ['PLAYER','LEVEL','SOUND','EXIT'].entries())titleText(label,80,96+i*16,+(i===optionChoice));
+    titleText(`0${initialLives}`,144,96);titleText(['EASY','NORMAL','HARD'][difficulty],144,112);titleText(stereo?'STEREO':'MONAURAL',144,128);
+  }else if(image.naturalWidth)ctx.drawImage(image,0,0,256,224);
+}
+function titleText(text,x,y,palette=0){
+  for(const c of text){const number=c===' '?0:/[0-9]/.test(c)?1+Number(c):c==='P'?11:60+c.charCodeAt(0)-65-(c>'P'?1:0);
+    ctx.drawImage(images['title-font'],number%16*8,Math.floor(number/16)*8+palette*64,8,8,x,y,8,8);x+=8;}
+}
+function drawBomb() {
+  if(!stage1Bomb.radius||!bombNative)return;
+  const picture=ctx.getImageData(0,0,256,224),data=picture.data;
+  for(let y=0;y<224;y++){
+    const span=stage1Bomb.span(y,bombNative.circle);if(!span)continue;
+    for(let x=span[0];x<=span[1];x++)for(let c=0;c<3;c++){
+      const at=(y*256+x)*4+c;data[at]=Math.min(255,data[at]+Math.floor(stage1Bomb.colors[c]*255/31));
+    }
   }
+  ctx.putImageData(picture,0,0);
 }
 function drawShots() {
   if (!images['weapon-sprites'].naturalWidth) return;
@@ -451,8 +493,9 @@ function drawStage1() {
   if(!player.hidden)drawPlayerAt(player.x, player.y);
   drawShots();
   for (const enemy of enemies) drawNativeActor(enemy);
+  drawBomb();
   ctx.fillStyle = '#dce4ff'; ctx.font = '8px monospace';
-  ctx.fillText(`1P ${String(score).padStart(6, '0')} REST ${lives} ${selectedWeaponSlot+1}:${['M','S','C','H','F','L'][weaponSlots[selectedWeaponSlot]]}`, 7, 10);
+  ctx.fillText(`1P ${String(score).padStart(6, '0')} REST ${lives} BOMB ${bombs} ${selectedWeaponSlot+1}:${['M','S','C','H','F','L'][weaponSlots[selectedWeaponSlot]]}`, 7, 10);
 }
 function drawNativeActor(actor) {
   if(!actor.meta)return;
@@ -537,10 +580,10 @@ function draw() {
 function loop() { update(); draw(); requestAnimationFrame(loop); }
 window.advanceTime = ms => { for (let n = Math.round(ms / 16.667); n-- > 0;) update(); draw(); };
 window.render_game_to_text = () => JSON.stringify({
-  mode, stage, player: { x: player.x, y: player.y, velocity: [player.vx, player.vy], grounded: player.ground, frame, frameData: playerFrameMeta[String(frame)]?.metasprite || null },
+  mode, stage, player: { x: player.x, y: player.y, velocity: [player.vx, player.vy], grounded: player.ground, frame, frameData: playerFrameMeta[String(frame)]?.[player.face<0?'left':'right']?.metasprite || null },
   scroll, shots: mode === 'stage2' ? stage2Shots.length : shots.length,
   projectiles: mode === 'stage2' ? stage2Shots.map(s => ({ x: Math.round(s.x), y: Math.round(s.y), velocity: [s.dx, s.dy] })) : shots.map(s => ({ x: Math.round(s.x), y: Math.round(s.y), velocity: [s.dx, s.dy] })),
-  enemies: enemies.map(e => ({ type:e.type,slot:e.slot,state:e.state,meta:e.meta,attr:e.attr,x:Math.round(e.x),y:Math.round(e.y),hp:e.hp })), score, lives, weapon, weaponSlots, selectedWeaponSlot, bombs, stage2Choice,
+  enemies: enemies.map(e => ({ type:e.type,slot:e.slot,state:e.state,meta:e.meta,attr:e.attr,x:Math.round(e.x),y:Math.round(e.y),hp:e.hp })), score, lives, weapon, weaponSlots, selectedWeaponSlot, bombs, bombRadius:stage1Bomb.radius, sfx:{enabled:sfx.enabled,state:sfx.context?.state||'locked',loaded:sfx.buffers.size,played:sfx.played},playerFrame:frame, stage2Choice,
   pendingEncounterTypes:stage1Encounters?[...stage1Encounters.pendingTypes]:[],
   life:stage1Physics?{mode:stage1Physics.lifeMode,lives:stage1Physics.lives,grace:stage1Physics.grace}:null,
   vehicle:stage1Physics?{mode:stage1Physics.vehicleMode,armor:stage1Encounters?.actors.get(0x9c0)?.hp??null}:null,

@@ -10,7 +10,7 @@
   }
   class Stage1Encounters {
     constructor(data,terrain,physics,difficulty=1) { this.data=data;this.terrain=terrain;this.physics=physics;this.difficulty=difficulty;this.reset(); }
-    reset() { this.actors=new Map();this.eventIndex=0;this.camera=0;this.phase=632;this.pendingTypes=new Set();this.pickups=[];this.damagePlayer=false;this.score=0;this.rngX=57077;this.rngY=34174;this.patches=[];this.backgrounds=new Map();this.stageMode=1;this.vehicleCommands=[];this.backgroundMode=0;
+    reset() { this.actors=new Map();this.eventIndex=0;this.camera=0;this.phase=632;this.pendingTypes=new Set();this.pickups=[];this.sounds=[];this.damagePlayer=false;this.score=0;this.rngX=57077;this.rngY=34174;this.patches=[];this.backgrounds=new Map();this.stageMode=1;this.vehicleCommands=[];this.backgroundMode=0;
       this.backgroundReady=false;this.backgroundColumn=0;this.backgroundSource=0;this.backgroundPage=0;this.backgroundWrites=[];this.backgroundReload=false;this.machineCommands=[];this.machineH=0;this.machineV=0;this.machineActive=false;this.machineFinished=false; }
     table(name,i=0) { return this.data.tables[name][i]; }
     terrainAt(x,y) { // The native streaming buffer has loaded 33 tile columns.
@@ -49,6 +49,7 @@
       return null;
     }
     dead(a) {
+      this.sounds.push(11);
       a.type=27;a.meta=this.table('C7AB',a.face?1:0);a.seq=0;a.flags=3;
       a.vx=s16(this.table('C7AF',a.face?1:0))+this.table('C7B3',a.face?1:0)/65536;
       a.vy=-4;a.wait=16;a.state=1;a.hp=0;this.score+=100;
@@ -71,6 +72,7 @@
         a.vy+=a.y<=a.aux ? .25 : -.25;a.y+=a.vy;a.x+=Math.trunc(a.vx);return;
       }
       if(a.contact) {
+        this.sounds.push(18);
         this.pickups.push({kind:a.param,id:a.param>=1&&a.param<=5?a.param:null});a.remove=true;return;
       }
       if(!--a.wait){a.remove=true;return;}
@@ -94,6 +96,7 @@
       if(a.state===1) {
         this.solidActors(a);
         if(a.hp>=0)return;
+        this.sounds.push(66);
         Object.assign(a,{state:2,flags:3,meta:0xb3c1,backupMeta:0xb3c1,seq:0,vx:-.5,vy:-5,aux:-5,wait:96});
         const metas=this.data.tables.B1AD,ys=this.data.tables.B1B9,xs=this.data.tables.B1C5;
         for(let n=5;n>0;n--)this.allocate(16,0x300,0x780,{x:a.x,y:a.y,meta:metas[n],backupMeta:metas[n],attr:0x3e00,flags:3,vx:s16(xs[n]),vy:s16(ys[n]),aux:s16(ys[n]),wait:64});
@@ -263,6 +266,7 @@
       }
     }
     killDog(a) {
+      this.sounds.push(11);
       Object.assign(a,{hp:0,flags:7,vx:-.5,vy:-4,face:0,wait:16,state:5});
       this.sequence(a,0xc79d);this.score+=100;
     }
@@ -273,6 +277,7 @@
     }
     turret(a) { // $01:C047-$C17D
       if(a.collisionBits||a.hp<0) {
+        this.sounds.push(48);
         a.collisionBits=0;a.hp=0;a.patchPointer=0xb067;a.patchDirty=1;
         a.flags=3;a.state=5;a.wait=32;this.score+=100;
       }
@@ -665,7 +670,7 @@
       }
       // The native call queues tile writes for the following NMI.
       for(const p of this.patches)this.backgrounds.set(`${p.worldX}-${p.y}`,p);
-      this.pickups=[];this.damagePlayer=false;this.patches=[];this.vehicleCommands=[];
+      this.pickups=[];this.sounds=[];this.damagePlayer=false;this.patches=[];this.vehicleCommands=[];
       this.machineCommands=[];
       for(const a of this.actors.values())if(a.pendingVehicleImage){a.vehicleImage=a.pendingVehicleImage;delete a.pendingVehicleImage;}
       while(this.eventIndex<this.terrain.events.length&&this.terrain.events[this.eventIndex].trigger<=camera) {

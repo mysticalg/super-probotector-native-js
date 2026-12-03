@@ -1,0 +1,41 @@
+{
+  "scope": "Ready title selections and initial options screen. Independently decoded graphics, palettes, tilemaps and OAM; native rendered screen comparisons. Startup intro/title scaling animation not implemented.",
+  "romSha256": "2b1ca521975c3010650fd2055be8c6b964ea4eff765ad03198ac71995285fee7",
+  "screens": {
+    "choice0": {
+      "vramSha256": "3680f55e3e5c2faca199da581443479a2c771fe170c146fab925d2447b4da79d",
+      "cgramSha256": "f58d46a6fa5e435ff96ae7aaeaef25ff255e36db70d7e146190aa808e7464c73",
+      "assetSha256": "905efb9c96bbc655fbabe72399c4e409c1a2efb1fe1929a0f4ecd17322c6a879",
+      "comparedPixels": 57344,
+      "mismatchedPixels": 0
+    },
+    "choice1": {
+      "vramSha256": "7d29890f896ec2802da2a31c2b9b77dcafdb6247723930f283ffc00858091595",
+      "cgramSha256": "f58d46a6fa5e435ff96ae7aaeaef25ff255e36db70d7e146190aa808e7464c73",
+      "assetSha256": "6b56d5d207decc6b94fafa325d18db68d839a84f40b07a5f933dc1f93ad4904d",
+      "comparedPixels": 57344,
+      "mismatchedPixels": 0
+    },
+    "choice2": {
+      "vramSha256": "c4571016a4685913b85c2e7e3c85996540fd8e37e54109b3e044e674c268df12",
+      "cgramSha256": "f58d46a6fa5e435ff96ae7aaeaef25ff255e36db70d7e146190aa808e7464c73",
+      "assetSha256": "edbcefe77d7bb428bbad9af3f43db8d2aea10fcff3a424c9be1c55c154183782",
+      "comparedPixels": 57344,
+      "mismatchedPixels": 0
+    },
+    "choice3": {
+      "vramSha256": "2b7d786a504e1cdce3a45e95bb3719b005457a2ee31d3517d93704fd3cd6f1fe",
+      "cgramSha256": "f58d46a6fa5e435ff96ae7aaeaef25ff255e36db70d7e146190aa808e7464c73",
+      "assetSha256": "275aeb8accfc8551928d6754930f3835e59f61d272ebc5a5e413e931469be99f",
+      "comparedPixels": 57344,
+      "mismatchedPixels": 0
+    },
+    "options": {
+      "vramSha256": "ab21045fa3079863bd1c2c92b228be3bd31c259e5c6d72a045e715f13fd4fdf8",
+      "cgramSha256": "5055a02881d0a61c044623a3c8134deded17a72a2a8ba76207c034a93b9e9c4b",
+      "assetSha256": "629d6c14c55a03fb0c8501ac3678933852a198cb4ac79674cf44de6997827801",
+      "comparedPixels": 57344,
+      "mismatchedPixels": 0
+    }
+  }
+}

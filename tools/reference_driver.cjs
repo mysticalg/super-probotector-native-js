@@ -51,6 +51,7 @@ function createReference({ rom: romPath, snesjs }) {
       snes.joypad1State = pad;
       for (let i = 0; i < count; i++) { frame++; snes.runFrame(true); callback?.(); }
     },
+    renderFrame(pad=0) { snes.joypad1State=pad;frame++;snes.runFrame(false); },
     enter(stage = 1) {
       this.run(1850); this.run(3, 8); this.run(180); this.run(3, 8);
       snes.ram[0x86] = stage; snes.ram[0x87] = 0; this.run(1101);

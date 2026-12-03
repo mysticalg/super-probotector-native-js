@@ -34,4 +34,5 @@ sample([pad()]);
 assert.deepEqual(sample([pad([0])], 'play'), ['x']);
 sample([pad()]);
 assert.deepEqual(sample([pad([9])], 'game-over'), ['enter']);
+sample([pad()]);assert.deepEqual(sample([pad([6])]),['c']);sample([pad()]);assert.deepEqual(sample([pad([7])]),['c']);
 console.log('Simulated gamepad mapping, deadzone, duplicate input, Start latch and hot-plug checks passed.');
