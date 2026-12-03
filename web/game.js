@@ -2,15 +2,19 @@ const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 const stage3ScrollPreview = new URLSearchParams(location.search).get('preview') === 'stage3-scroll';
+const assetVersion='turrets-1';
+const stage1Layer=document.createElement('canvas');stage1Layer.width=256;stage1Layer.height=224;
+const stage1LayerCtx=stage1Layer.getContext('2d');stage1LayerCtx.imageSmoothingEnabled=false;
+let stage1TurretMeta=null;
 
 const imageNames = [
   'title', 'stage1-background', 'stage1-foreground', 'player-frames',
-  'projectile-standard', 'stage2-mode7-map', 'stage2-start-marker', 'stage3-entry', 'stage1-actors', 'weapon-sprites', 'weapon-pickups',
+  'projectile-standard', 'stage2-mode7-map', 'stage2-start-marker', 'stage3-entry', 'stage1-actors', 'weapon-sprites', 'weapon-pickups', 'stage1-turrets',
   ...(stage3ScrollPreview ? ['stage3-background-0', 'stage3-foreground-0', 'stage3-background-1', 'stage3-foreground-1'] : [])
 ];
 const images = Object.fromEntries(imageNames.map(name => {
   const image = new Image();
-  image.src = `assets/${name}.png`;
+  image.src = `assets/${name}.png?v=${assetVersion}`;
   return [name, image];
 }));
 let playerFrameMeta = {};
@@ -27,19 +31,20 @@ let stage1Encounters = null;
 let weaponSlots = [0, 0];
 let selectedWeaponSlot = 0;
 let bombs = 3;
-fetch('assets/stage1-object-data.json').then(r => r.json()).then(data => {
+fetch(`assets/stage1-turrets.json?v=${assetVersion}`).then(r=>r.json()).then(data=>stage1TurretMeta=data);
+fetch(`assets/stage1-object-data.json?v=${assetVersion}`).then(r => r.json()).then(data => {
   stage1ObjectData = data;
   if (pendingStart) start();
 });
-fetch('assets/weapon-native.json').then(r => r.json()).then(data => {
+fetch(`assets/weapon-native.json?v=${assetVersion}`).then(r => r.json()).then(data => {
   weaponNative = data;
   if (pendingStart) start();
 });
-fetch('assets/stage1-terrain.json').then(r => r.json()).then(data => {
+fetch(`assets/stage1-terrain.json?v=${assetVersion}`).then(r => r.json()).then(data => {
   stage1Terrain = data;
   if (pendingStart) start();
 });
-fetch('assets/stage1-actors.json').then(r => r.json()).then(data => stage1ActorMeta = data);
+fetch(`assets/stage1-actors.json?v=${assetVersion}`).then(r => r.json()).then(data => stage1ActorMeta = data);
 let stage3Data = null;
 let stage3Sample = 0;
 const researchPanel = document.querySelector('#stage3-research');
@@ -372,7 +377,15 @@ function drawStage1() {
   }
   if (images['stage1-foreground'].complete) {
     const width = images['stage1-foreground'].width, x = Math.min(scroll, width - 256);
-    ctx.drawImage(images['stage1-foreground'], x, 0, 256, 224, 0, 0, 256, 224);
+    stage1LayerCtx.clearRect(0,0,256,224);
+    stage1LayerCtx.drawImage(images['stage1-foreground'], x, 0, 256, 224, 0, 0, 256, 224);
+    for(const patch of stage1Encounters?.backgrounds.values()||[]) {
+      const entry=stage1TurretMeta?.frames[patch.pointer],left=patch.worldX-x;
+      if(!entry||left>=256||left+entry.width<=0)continue;
+      stage1LayerCtx.clearRect(left,patch.y,entry.width,entry.height);
+      stage1LayerCtx.drawImage(images['stage1-turrets'],entry.x,entry.y,entry.width,entry.height,left,patch.y,entry.width,entry.height);
+    }
+    ctx.drawImage(stage1Layer,0,0);
   }
   if(!player.hidden)drawPlayerAt(player.x, player.y);
   drawShots();

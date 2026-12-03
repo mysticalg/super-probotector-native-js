@@ -106,3 +106,16 @@ Turrets, other set pieces and stage controllers, special traversal, bomb activat
 node tools/check_enemies.cjs
 node tools/capture_enemy_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> --output <enemy-reference.json>
 ```
+
+## Pop-up turret milestone — 2026-12-03
+
+Event type 13 now translates `$01:C047-$C17D`: delayed opening as the camera approaches, its original three opening updates, a two-shot leftward burst, cooldown, damage eligibility and the destruction wait/effects. The graphics are background tile updates, not a sprite. `build_turret_assets.py` extracts the five original 32×64 frames from descriptor pairs `$05:B057-$B069`, the original decompressed foreground graphics and native palettes. The foreground compositor clears the affected area before applying each frame, including its transparent pixels; writes become visible one update later to represent the queued native NMI transfer. Destroyed ground art remains after the actor disappears. The four native turret event positions align with the original tilemap destination table.
+
+The controlled enemy suite now compares **2,301 actor states** across twelve fixtures, adding the turret opening/fire/destruction paths, exact background command timing, and the resulting PPU tile words for all five frame variants. This corrected an initial extraction-layout assumption: the two 32px descriptors stack vertically. It is a tile-word/state comparison, not a full screen-pixel parity claim. The browser fixture places a real turret at its first native world position, verifies its original open art and emitted bullets, then destroys it with crouched machine-gun fire. This uses a protected player and skips unrelated events; it does not prove natural traversal through all four turrets.
+
+All earlier movement, six-weapon, opening-actor, life-state, keyboard/controller and Stage 3 visual checks remain required. Other set pieces/controllers, bomb activation, special traversal, complete collision/hit behavior and the Stage 1 end boss/clear still prevent an end-to-end completion claim.
+
+```powershell
+python tools/build_turret_assets.py --rom <ROM>
+node tools/check_enemies.cjs
+```

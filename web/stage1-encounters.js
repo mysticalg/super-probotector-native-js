@@ -9,7 +9,7 @@
   }
   class Stage1Encounters {
     constructor(data,terrain,physics,difficulty=1) { this.data=data;this.terrain=terrain;this.physics=physics;this.difficulty=difficulty;this.reset(); }
-    reset() { this.actors=new Map();this.eventIndex=0;this.camera=0;this.phase=632;this.pendingTypes=new Set();this.pickups=[];this.damagePlayer=false;this.score=0;this.rngX=57077;this.rngY=34174; }
+    reset() { this.actors=new Map();this.eventIndex=0;this.camera=0;this.phase=632;this.pendingTypes=new Set();this.pickups=[];this.damagePlayer=false;this.score=0;this.rngX=57077;this.rngY=34174;this.patches=[];this.backgrounds=new Map(); }
     table(name,i=0) { return this.data.tables[name][i]; }
     allocate(type,start=0x300,end=0x780,props={}) {
       for(let slot=start;slot<end;slot+=64)if(!this.actors.has(slot)) {
@@ -237,15 +237,54 @@
       Object.assign(a,{hp:0,flags:7,vx:-.5,vy:-4,face:0,wait:16,state:5});
       this.sequence(a,0xc79d);this.score+=100;
     }
+    patchTurret(a) { // $01:C12B -> $00:FE1A, two vertically stacked 32px descriptors.
+      this.patches.push({address:this.table('B047',a.param>>1),pointer:a.patchPointer,
+        worldX:a.patchWorldX,y:160});
+      a.patchDirty=0;
+    }
+    turret(a) { // $01:C047-$C17D
+      if(a.collisionBits||a.hp<0) {
+        a.collisionBits=0;a.hp=0;a.patchPointer=0xb067;a.patchDirty=1;
+        a.flags=3;a.state=5;a.wait=32;this.score+=100;
+      }
+      if(!a.state) {
+        Object.assign(a,{flags:3,width:32,height:-16,hp:16,state:1,
+          patchWorldX:a.spawnWorldX??Math.floor(a.x)+this.camera,patchPointer:0,patchDirty:0});return;
+      }
+      if(a.state===1){if(a.x<232){a.patchPointer=0xb057;a.state=2;}return;}
+      if(a.state===2) {
+        if((this.phase&7)===1) {
+          this.patchTurret(a);a.patchPointer+=4;
+          if(a.patchPointer>=0xb063){a.flags=0x481f;a.state=3;a.wait=16;}
+        }
+        return;
+      }
+      if(a.state===3){if(!--a.wait){a.wait=33;a.state=4;}return;}
+      if(a.state===4) {
+        if(!--a.wait){a.wait=128;a.state=3;return;}
+        if(a.wait===32||a.wait===16) {
+          this.enemyShot(Math.floor(a.x),184,48);a.patchDirty=1;a.patchPointer=0xb063;
+        } else if(!a.patchDirty){a.patchDirty=1;a.patchPointer=0xb05f;}
+        if((this.phase&3)===1)this.patchTurret(a);
+        return;
+      }
+      if(a.state===5) {
+        if(a.patchDirty&&(this.phase&3)===1)this.patchTurret(a);
+        if(!--a.wait){a.remove=true;return;}
+        if(!(this.phase&7)){const effect=this.effect(Math.floor(a.x)+(this.random[1]&31),200,0xc4df,0x300);if(effect)effect.vy=-1;}
+      }
+    }
     step({camera=0,player={x:56,y:200,flags:1},random=null,phase=null}={}) {
       const delta=camera-this.camera;this.camera=camera;this.phase=phase??this.phase+1;
       this.player=player;
       this.random=random||[this.rngX,this.rngY];
-      this.pickups=[];this.damagePlayer=false;
+      // The native call queues tile writes for the following NMI.
+      for(const p of this.patches)this.backgrounds.set(`${p.worldX}-${p.y}`,p);
+      this.pickups=[];this.damagePlayer=false;this.patches=[];
       while(this.eventIndex<this.terrain.events.length&&this.terrain.events[this.eventIndex].trigger<=camera) {
         const event=this.terrain.events[this.eventIndex];
-        if(![11,15,17,18,23,30].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
-        const a=this.allocate(event.type,event.slotStart,event.slotEnd,{x:event.spawnX+camera-event.trigger,y:event.spawnY,param:event.parameter});
+        if(![11,13,15,17,18,23,30].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
+        const a=this.allocate(event.type,event.slotStart,event.slotEnd,{x:event.spawnX+camera-event.trigger,y:event.spawnY,param:event.parameter,spawnWorldX:event.trigger+event.spawnX});
         if(!a)break;
         this.eventIndex++;
       }
@@ -266,6 +305,7 @@
         else if(a.type===19)this.grenade(a);
         else if(a.type===23)this.sniper(a,player);
         else if(a.type===30)this.dog(a,player);
+        else if(a.type===13)this.turret(a);
         else if(a.type===24) { // $01:CFDA, palette cycle and deferred contact removal.
           if(!a.state){a.flags=0x180f;a.width=8;a.height=-8;a.seq=0;a.meta=0xaf55;a.state=1;}
           else if(a.contact){a.flags=0x8000;a.remove=true;}
@@ -278,7 +318,7 @@
       }
       const old=this.random[0];this.rngX=(old<<1)&65535;this.rngY=((this.random[1]<<1)|(old>>>15))&65535;
       if(!(old&32768)){this.rngX^=0x2125;this.rngY^=0x1010;}
-      return {actors:[...this.actors.values()],pickups:this.pickups,damagePlayer:this.damagePlayer,pendingTypes:[...this.pendingTypes]};
+      return {actors:[...this.actors.values()],pickups:this.pickups,patches:this.patches,damagePlayer:this.damagePlayer,pendingTypes:[...this.pendingTypes]};
     }
     get targets() { return [...this.actors.values()].filter(a=>(a.flags&0x10)&&a.hp>=0); }
   }

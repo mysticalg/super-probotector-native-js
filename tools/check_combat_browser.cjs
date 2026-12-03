@@ -14,7 +14,7 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
     page.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});
     await page.goto(values.url);
     assert.match(await page.title(),/Super Probotector/);
-    await page.waitForFunction(()=>stage1Terrain&&stage1ObjectData&&weaponNative&&stage1ActorMeta&&Object.values(images).every(i=>i.naturalWidth),undefined,{polling:50}).catch(async error=>{
+    await page.waitForFunction(()=>stage1Terrain&&stage1ObjectData&&weaponNative&&stage1ActorMeta&&stage1TurretMeta&&Object.values(images).every(i=>i.naturalWidth),undefined,{polling:50}).catch(async error=>{
       console.error({errors,loadState:await page.evaluate(()=>({terrain:!!stage1Terrain,objects:!!stage1ObjectData,weapons:!!weaponNative,actors:!!stage1ActorMeta,
         images:Object.fromEntries(Object.entries(images).map(([name,image])=>[name,[image.complete,image.naturalWidth]]))}))});throw error;
     });
@@ -72,11 +72,36 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
       // Capture a separate visible early frame, before the actor can leave view.
       await page.evaluate(type=>{
         start();stage1Encounters.eventIndex=stage1Terrain.events.length;player.invuln=512;
-        stage1Encounters.allocate(type,0x300,0x340,{x:160,y:type===30?190:104});
+        stage1Encounters.allocate(type,0x300,0x340,{x:type===30?220:160,y:type===30?200:104});
         for(let n=0;n<12;n++)update();draw();
       },type);
       await page.screenshot({path:path.join(values.output,`original-enemy-${type}.png`),fullPage:true});
     }
+    const turretOpen=await page.evaluate(()=>{
+      start();stage1Encounters.eventIndex=stage1Terrain.events.length;
+      stage1Physics.camera=stage1Physics.renderCamera=576;stage1Physics.x=703;
+      stage1Encounters.camera=576;player.invuln=512;
+      stage1Encounters.allocate(13,0x780,0x7c0,{x:160,y:200,param:0,spawnWorldX:736});
+      for(let n=0;n<36;n++)update();draw();
+      const a=stage1Encounters.actors.get(0x780),patch=[...stage1Encounters.backgrounds.values()][0];
+      return {state:a.state,hp:a.hp,patch,frame:stage1TurretMeta.frames[patch.pointer],camera:scroll};
+    });
+    assert.equal(turretOpen.state,3);assert.equal(turretOpen.hp,16);assert.equal(turretOpen.patch.pointer,0xb05f);
+    assert.ok(turretOpen.frame);assert.equal(turretOpen.patch.worldX-turretOpen.camera,160);
+    await page.screenshot({path:path.join(values.output,'original-turret-open.png'),fullPage:true});
+    const turretDefeat=await page.evaluate(()=>{
+      keyboardKeys.add('arrowdown');keyboardKeys.add('z');let fired=false,damaged=false;
+      for(let n=0;n<180;n++) {
+        update();fired||=[...stage1Encounters.actors.values()].some(a=>a.type===24);
+        damaged||=[...stage1Encounters.actors.values()].some(a=>a.type===13&&a.hp<16);
+      }
+      keyboardKeys.clear();draw();
+      return {fired,damaged,remaining:[...stage1Encounters.actors.values()].filter(a=>a.type===13).length,
+        patches:[...stage1Encounters.backgrounds.values()]};
+    });
+    assert.ok(turretDefeat.fired);assert.ok(turretDefeat.damaged);assert.equal(turretDefeat.remaining,0);
+    assert.equal(turretDefeat.patches[0].pointer,0xb067,'Crouched machine gun fire destroys turret and updates original ground art');
+    await page.screenshot({path:path.join(values.output,'original-turret-destroyed.png'),fullPage:true});
     const death=await page.evaluate(()=>{
       start();stage1Encounters.eventIndex=stage1Terrain.events.length;stage1Physics.kill();advanceTime(17);
       return {life:JSON.parse(render_game_to_text()).life,frame,meta:playerFrameMeta[frame]?.metasprite};
@@ -92,9 +117,9 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
     assert.equal(await page.evaluate(()=>lives),3);
     assert.deepEqual(errors,[]);
     const report={environment:{url:values.url,viewport:[1000,1150],browser:'Playwright Chromium',browserPlugin:'not available'},
-      opening:opening.state,weapons,pickup,enemies,death,respawn:respawn.life,retry:'passed',errors,
+      opening:opening.state,weapons,pickup,enemies,turretOpen,turretDefeat,death,respawn:respawn.life,retry:'passed',errors,
       limits:'Opening combat and isolated equip/pickup fixtures; no end-to-end Stage 1 completion claim.'};
     fs.writeFileSync(path.join(values.output,'combat-checks.json'),JSON.stringify(report,null,2)+'\n');
-    console.log(JSON.stringify({openingScroll:opening.state.scroll,weapons,pickup,enemies,death,respawn:respawn.life,retry:'passed',errors},null,2));
+    console.log(JSON.stringify({openingScroll:opening.state.scroll,weapons,pickup,enemies,turretOpen,turretDefeat,death,respawn:respawn.life,retry:'passed',errors},null,2));
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
