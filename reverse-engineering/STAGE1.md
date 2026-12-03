@@ -6,7 +6,7 @@ The requested outcome is playable Stage 1 through its actual end boss and clear 
 
 ## Current milestone — incomplete
 
-The latest checkpoint adds the drivable tank, cannon and armor/ejection flow to the armed barricade, camera controls, crouched/airborne hurt bounds and original car destruction/debris. The details and validation limits are recorded in the dated sections below. Event types still untranslated are 1, 2, 3, 6, 7, 42, 43, 44, 47, 49, 51, 52 and 54. The Stage 1 end boss and actual clear are still absent.
+The latest checkpoint adds ground fire jets and their player/vehicle damage to the drivable tank, cannon, armor/ejection flow, barricade, camera controls and body bounds. The details and validation limits are recorded in the dated sections below. Event types still untranslated are 1, 2, 3, 6, 7, 42, 43, 47, 49, 51, 52 and 54. The Stage 1 end boss and actual clear are still absent.
 
 The browser uses a native terrain/movement module translated from the European ROM. It replaces the flat floor and guessed movement speed/gravity. A movement-only reference verifies 491 frames of world X/Y including exact fractional positions: walking before first car contact (174), standing jump (91), running jump (161), left movement (25), and crouch (40). Camera state and captured render scroll also matched during the investigation. Later references extend opening contact/death, but side/ceiling collision, climbing, hanging and all terrain variants remain incomplete or unverified.
 
@@ -178,4 +178,16 @@ node tools/capture_vehicle_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> 
 python tools/build_vehicle_assets.py --rom <ROM> --capture <natural-stage-survey-directory>
 node tools/check_vehicle.cjs
 node tools/check_vehicle_browser.cjs --modules <npm-scratch-directory> --url <playtest-url> --output <report-directory>
+```
+
+## Ground fire jets — 2026-12-03
+
+Event 44 translates `$01:D4CC-$D57B`: a ground emitter cycles its upward speed, with the period adjusted by the native difficulty table `$05:C833`, and emits type-45 flame particles every fourth phase. Allocation starts at slot `$0400` and searches upward below `$0780`. Each particle translates `$01:D57C/$CE1E`, accelerating downward by 0.75 and using the original `$05:C5C9` metasprite/palette sequence until it ends. Its contact flags damage an unprotected player and destroy all vehicle armor, forcing ejection. The original five flame frames were already in the captured atlas; no new or substitute artwork is needed.
+
+`check_fire.cjs` compares **1,260 completed native updates and 5,877 emitter/particle states**, covering three periods used by the stage. Exact positions/fractions, velocities, flags, sequence timers, emitter phase/period/velocity and original art entries match. These are controlled emitter injections at the stage entry, with unrelated events skipped and native RNG supplied; later terrain, natural event ordering and display cadence are not established. The browser fixture separately checks the rise/fall cycle, original-frame coverage, actual player damage/life loss, and a full-armor tank destroyed by emitted fire without an HP edit. Its positions are controlled, while boarding and damage use ordinary updates.
+
+```powershell
+node tools/capture_fire_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> --checkpoint <entry-state.bin> --output reverse-engineering/stage1-fire-reference.json
+node tools/check_fire.cjs
+node tools/check_fire_browser.cjs --modules <npm-scratch-directory> --url <playtest-url> --output <report-directory>
 ```

@@ -387,6 +387,22 @@
       else {a.x=sx-a.width+(a.x-x);a.collisionBits=(a.collisionBits||0)|0x400|(mode===1?4:0);}
       return true;
     }
+    fireJet(a) { // $01:D4CC-$D57B, rising fire emitted from the ground.
+      if(!a.state){
+        a.period=a.wait=(a.param-this.table('C833',this.difficulty))&65535;
+        a.state=1;a.flags=3;a.y=200;a.jetSpeed=-3;a.jetMode=0;return;
+      }
+      if(a.jetMode>0){a.jetSpeed-=.75;if(Math.floor(a.jetSpeed)<-16)a.jetMode=-1;}
+      else if(a.jetMode<0){a.jetSpeed+=.25;if(Math.floor(a.jetSpeed)>=-5)a.jetMode=0;}
+      else if(!--a.wait){a.wait=a.period;a.jetMode=1;}
+      if(!(this.phase&3))this.allocate(45,0x400,0x780,{x:Math.floor(a.x),y:208,vy:a.jetSpeed,
+        flags:0x180f,seq:0xc5c9,width:14,height:-14});
+    }
+    fireParticle(a) { // $01:D57C -> $01:CE1E, native sprite/palette sequence.
+      a.vy+=.75;
+      if(!a.seq){a.remove=true;return;}
+      a.attr=this.data.sequences[a.seq].left;
+    }
     vehicleGraphics(a,full=false) {
       const damaged=a.animPointer===0xaf5a,index=(this.phase&4)?0:1;
       const pointer=full?0xaf66:a.animPointer+(index?6:0);
@@ -448,7 +464,7 @@
       for(const a of this.actors.values())if(a.pendingVehicleImage){a.vehicleImage=a.pendingVehicleImage;delete a.pendingVehicleImage;}
       while(this.eventIndex<this.terrain.events.length&&this.terrain.events[this.eventIndex].trigger<=camera) {
         const event=this.terrain.events[this.eventIndex];
-        if(![4,5,8,9,11,13,15,17,18,23,30,53].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
+        if(![4,5,8,9,11,13,15,17,18,23,30,44,53].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
         const a=this.allocate(event.type,event.slotStart,event.slotEnd,{x:event.spawnX+camera-event.trigger,y:event.spawnY,param:event.parameter,spawnWorldX:event.trigger+event.spawnX});
         if(!a)break;
         this.eventIndex++;
@@ -477,6 +493,8 @@
         else if(a.type===21)this.barricadeGun(a);
         else if(a.type===22)this.barricadeShot(a);
         else if(a.type===9)this.vehicleActor(a,player);
+        else if(a.type===44)this.fireJet(a);
+        else if(a.type===45)this.fireParticle(a);
         else if(a.type===5){this.physics.autoScroll=true;a.remove=true;}
         else if(a.type===8){
           const snapped=(this.camera+128)&~255,shift=snapped-this.camera;

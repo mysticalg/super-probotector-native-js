@@ -18,10 +18,10 @@ def main():
                           (0xb1e9,32),(0xb239,32),(0xc44f,3),(0xc455,3),(0xc49f,16),(0xc4bf,16),
                           (0xc7ab,2),(0xc7af,2),(0xc7b3,2),(0xc7a3,4),(0xc71f,3),(0xb1ad,6),(0xb1b9,6),(0xb1c5,6),
                           (0xc45f,16),(0xc47f,16),(0xb047,8),(0xb057,10),
-                          (0xaf7d,6),(0xaf89,6),(0xaf95,6),(0xafa1,6)]:
+                          (0xaf7d,6),(0xaf89,6),(0xaf95,6),(0xafa1,6),(0xc833,3)]:
         tables[f'{address:04X}']=[w(address+i*2)for i in range(count)]
-    sequences={};metas={15:[0xb0b9,0xb0d2],17:[0xb374,0xb3c1],10:[],18:[],19:[],23:[],24:[0xaf55],27:[],29:[],30:[]}
-    starts={15:[0xb183],10:[0xafad,0xafc7],17:[],18:[],19:[0xb295],23:[],24:[],27:[],29:[0xc4df,0xc527,0xc569,0xc5ab,0xc5ed,0xc683,0xc69b],30:[0xc725,0xc763,0xc789,0xc79d]}
+    sequences={};metas={15:[0xb0b9,0xb0d2],17:[0xb374,0xb3c1],10:[],18:[],19:[],23:[],24:[0xaf55],27:[],29:[],30:[],45:[]}
+    starts={15:[0xb183],10:[0xafad,0xafc7],17:[],18:[],19:[0xb295],23:[],24:[],27:[],29:[0xc4df,0xc527,0xc569,0xc5ab,0xc5ed,0xc683,0xc69b],30:[0xc725,0xc763,0xc789,0xc79d],45:[0xc5c9]}
     for kind,pointers in starts.items():
         for start in pointers:
             address=start
@@ -32,7 +32,7 @@ def main():
                     sequences[str(address)]={'jump':duration};address=duration;continue
                 right,left=w(address+2),w(address+4)
                 sequences[str(address)]={'duration':duration,'right':right,'left':left}
-                metas[kind].extend(m for m in ([right] if kind==29 else [right,left])if 0x8000<=m<0xff00)
+                metas[kind].extend(m for m in ([right] if kind in (29,45) else [right,left])if 0x8000<=m<0xff00)
                 if not duration:break
                 address+=6
     for kind,key in [(18,'B289'),(18,'B28D'),(18,'B291'),(23,'C49F'),(23,'C4BF'),(27,'C7AB'),(17,'B1AD')]:

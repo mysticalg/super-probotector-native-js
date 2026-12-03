@@ -2,7 +2,7 @@
 
 An ongoing reverse-engineering project for the European SNES release. The browser build uses native Canvas and JavaScript game logic; it does not load or execute a ROM. This is an incomplete first-stage prototype, not a full port.
 
-The current priority is complete Stage 1, including every enemy, all obtainable weapons, the end boss and its clear sequence, with original artwork. The latest milestone adds the drivable tank: boarding, driving, cannon/recoil/impact explosions, jumping out, armor destruction and original vehicle art. Stage 1 remains incomplete. See [the current Stage 1 checkpoint](reverse-engineering/STAGE1.md) for verified behavior and required remaining work.
+The current priority is complete Stage 1, including every enemy, all obtainable weapons, the end boss and its clear sequence, with original artwork. Recent milestones add the drivable tank and ground fire jets, including cannon/recoil/impact explosions, armor destruction, player damage and original artwork. Stage 1 remains incomplete. See [the current Stage 1 checkpoint](reverse-engineering/STAGE1.md) for verified behavior and required remaining work.
 
 ## Current build
 

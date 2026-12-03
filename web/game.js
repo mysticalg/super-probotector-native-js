@@ -2,7 +2,7 @@ const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 const stage3ScrollPreview = new URLSearchParams(location.search).get('preview') === 'stage3-scroll';
-const assetVersion='vehicle-1';
+const assetVersion='fire-1';
 const stage1Layer=document.createElement('canvas');stage1Layer.width=256;stage1Layer.height=224;
 const stage1LayerCtx=stage1Layer.getContext('2d');stage1LayerCtx.imageSmoothingEnabled=false;
 let stage1TurretMeta=null;
