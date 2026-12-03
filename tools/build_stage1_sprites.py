@@ -10,11 +10,27 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--rom', type=Path, required=True)
     ap.add_argument('--scout', type=Path, required=True)
+    ap.add_argument('--object-data', type=Path)
     a = ap.parse_args()
     rom = a.rom.read_bytes()
     if len(rom) == 0x100200: rom = rom[512:]
     if hashlib.sha256(rom).hexdigest() != EXPECTED: raise ValueError('Wrong ROM')
     survey = json.loads((a.scout / 'scout.json').read_text())
+    if a.object_data:
+        extra=json.loads(a.object_data.read_text())
+        additions=[]
+        seen={(f['type'],f['meta'],f['attr']) for f in survey['art']}
+        for kind,metas in extra['metas'].items():
+            samples=[f for f in survey['art'] if f['type']==int(kind) and f['meta']>=0x8000]
+            if not samples:continue
+            for pointer in metas:
+                # Each palette and base addressing scheme is from a real
+                # observed capture of this type. Only frame pointers expand.
+                for attr in sorted(set(f['attr'] for f in samples)):
+                    frame=next(f for f in samples if f['attr']==attr)
+                    if (int(kind),pointer,attr) in seen:continue
+                    additions.append({**frame,'meta':pointer,'captureKey':'-'.join(str(frame[k])for k in ['type','meta','attr'])})
+        survey['art'].extend(additions)
     decoded = []
     for frame in survey['art']:
         if frame['meta'] < 0x8000: continue
@@ -22,12 +38,13 @@ def main():
         count = rom[p]
         if not 0 < count < 64: raise ValueError('Unexpected native metasprite length')
         key = '-'.join(str(frame[k]) for k in ['type', 'meta', 'attr'])
-        vram = (a.scout / f'vram-{key}.bin').read_bytes()
-        cgram = (a.scout / f'cgram-{key}.bin').read_bytes()
+        capture_key=frame.get('captureKey',key)
+        vram = (a.scout / f'vram-{capture_key}.bin').read_bytes()
+        cgram = (a.scout / f'cgram-{capture_key}.bin').read_bytes()
         colors = palette(cgram)
         out = Image.new('RGBA', (128, 128))
         parts = []
-        for i in range(count):
+        for i in reversed(range(count)):
             dx, dy, lo, hi = rom[p+1+i*4:p+5+i*4]
             raw = lo | hi << 8
             entry = raw | frame['attr']  # $00:EADF ORA $02,X

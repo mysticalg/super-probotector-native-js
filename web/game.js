@@ -5,7 +5,7 @@ const stage3ScrollPreview = new URLSearchParams(location.search).get('preview') 
 
 const imageNames = [
   'title', 'stage1-background', 'stage1-foreground', 'player-frames',
-  'projectile-standard', 'stage2-mode7-map', 'stage2-start-marker', 'stage3-entry', 'stage1-actors',
+  'projectile-standard', 'stage2-mode7-map', 'stage2-start-marker', 'stage3-entry', 'stage1-actors', 'weapon-sprites', 'weapon-pickups',
   ...(stage3ScrollPreview ? ['stage3-background-0', 'stage3-foreground-0', 'stage3-background-1', 'stage3-foreground-1'] : [])
 ];
 const images = Object.fromEntries(imageNames.map(name => {
@@ -15,11 +15,26 @@ const images = Object.fromEntries(imageNames.map(name => {
 }));
 let playerFrameMeta = {};
 let stage2Data = null;
-let weaponTables = null;
 let stage1Terrain = null;
 let stage1Physics = null;
 let stage1ActorMeta = null;
 let pendingStart = false;
+let weaponNative = null;
+let stage1Weapons = null;
+let weaponDraws = [];
+let stage1ObjectData = null;
+let stage1Encounters = null;
+let weaponSlots = [0, 0];
+let selectedWeaponSlot = 0;
+let bombs = 3;
+fetch('assets/stage1-object-data.json').then(r => r.json()).then(data => {
+  stage1ObjectData = data;
+  if (pendingStart) start();
+});
+fetch('assets/weapon-native.json').then(r => r.json()).then(data => {
+  weaponNative = data;
+  if (pendingStart) start();
+});
 fetch('assets/stage1-terrain.json').then(r => r.json()).then(data => {
   stage1Terrain = data;
   if (pendingStart) start();
@@ -48,7 +63,6 @@ if (stage3ScrollPreview) {
   }).then(data => { stage3Data = data; selectStage3Sample(0); })
     .catch(() => researchStatus.textContent = 'Stage 3 preview could not load. Serve the web folder over HTTP and reload.');
 }
-fetch('assets/weapon-tables.json').then(r => r.json()).then(v => weaponTables = v);
 fetch('assets/player-frames.json').then(r => r.json()).then(v => playerFrameMeta = v);
 fetch('assets/stage2-mode7.json').then(r => r.json()).then(v => {
   stage2Data = v;
@@ -107,41 +121,34 @@ let tick = 0;
 let scroll = 0;
 let frame = 0;
 let stage = 1;
-let player = { x: 56, y: 199, vx: 0, vy: 0, ground: true, face: 1, invuln: 0, aim: 0 };
+let player = { x: 56, y: 200, vx: 0, vy: 0, ground: true, face: 1, invuln: 0, aim: 0 };
 let shots = [];
 let enemies = [];
 let score = 0;
 let lives = 3;
 let weapon = 0;
 let fireCooldown = 0;
-let wave = 0;
 let menuChoice = 0;
 let difficulty = 1;
-let stereo = true;
 let stage2Choice = 1;
 let stage2World = { x: 0, y: 0 };
 let stage2Shots = [];
 
-function baseVelocity(face, aim, moving) {
-  // Confirmed spawn offsets: up=0, up/right=16, right=32, left=96.
-  const offset = aim < 0 ? (moving ? (face > 0 ? 16 : 112) : 0) : aim > 0 && moving && face > 0 ? 48 : face > 0 ? 32 : 96;
-  const t = weaponTables?.velocityWords;
-  if (!t) return [face * 7.4, 0];
-  const i = offset / 2;
-  const fixed = (integer, fraction) => (integer >= 32768 ? integer - 65536 : integer) + fraction / 65536;
-  return [fixed(t['8D93'][i], t['8E33'][i]), fixed(t['8D73'][i], t['8E13'][i])];
-}
 function start() {
-  if (!stage1Terrain) { pendingStart = true; return; }
+  if (!stage1Terrain || !weaponNative || !stage1ObjectData) { pendingStart = true; return; }
   pendingStart = false;
   stage1Physics = new Stage1Physics(stage1Terrain);
+  stage1Weapons = new Stage1Weapons(weaponNative);
+  stage1Encounters = new Stage1Encounters(stage1ObjectData, stage1Terrain, stage1Physics, difficulty);
+  weaponSlots = [0, 0]; selectedWeaponSlot = 0; bombs = 3;
+  weaponDraws = [];
   mode = 'play';
   scroll = 0;
   score = 0;
   lives = 3;
   stage = 1;
   weapon = 0;
-  wave = 0;
+  tick = 0;
   player = { x: 56, y: 200, vx: 0, vy: 0, ground: true, face: 1, invuln: 0, aim: 0 };
   shots = [];
   enemies = [];
@@ -300,13 +307,7 @@ function update() {
   }
 
   const movement = stage1Physics.step({ horizontal: dx, jump: keys.has('x'), down: dy > 0 });
-  const cameraDelta = movement.renderCamera - scroll;
   scroll = movement.renderCamera;
-  for (const shot of shots) shot.x -= cameraDelta;
-  for (const enemy of enemies) {
-    enemy.x -= cameraDelta;
-    if (enemy.bullet) enemy.bullet.x -= cameraDelta;
-  }
   Object.assign(player, { x: movement.x, worldX: movement.worldX, y: movement.y,
     vx: movement.vx, vy: movement.vy, ground: movement.ground, face: movement.face });
   player.aim = dy;
@@ -317,54 +318,30 @@ function update() {
     player.invuln = 100;
   }
 
-  if (fireCooldown > 0) fireCooldown--;
-  if ((keys.has('z') || keys.has('b')) && fireCooldown === 0) {
-    const angle = player.aim < 0 ? -0.42 : player.aim > 0 ? 0.42 : 0;
-    // Verified SNES Y shot: OAM tile $00C, muzzle +/-27,-30, 7.5 px/frame, 3-frame cadence.
-    const velocity = weapon === 0 ? baseVelocity(player.face, player.aim, dx !== 0) : [player.face * 4.5, angle * 4.5];
-    shots.push({ x: player.x + player.face * 27, y: player.y - 30, dx: velocity[0], dy: velocity[1], life: 0 });
-    if (weapon === 1) for (const spread of [-0.3, 0.3]) shots.push({ x: player.x + player.face * 9, y: player.y - 9, dx: player.face * 4.5, dy: spread * 4.5, life: 0 });
-    fireCooldown = weapon === 0 ? (weaponTables?.cadenceFrames[0] ?? 3) : weapon === 2 ? 4 : 9;
+  if (pressed('shift')) selectedWeaponSlot ^= 1;
+  weapon = weaponSlots[selectedWeaponSlot];
+  weaponDraws = stage1Weapons.step({ id: weapon, fire: keys.has('z') || keys.has('b'), player,
+    horizontal: dx, vertical: dy, targets: stage1Encounters.targets });
+  shots = stage1Weapons.slots.filter(p => p.type).map(p => ({x:p.x,y:p.y,dx:p.vx,dy:p.vy,type:p.type}));
+  const encounter = stage1Encounters.step({camera:movement.camera,player:Object.assign(player,{flags:player.invuln?3:1}),
+    random:stage1Weapons.randomForActors,phase:stage1Weapons.phase});
+  enemies=encounter.actors;
+  for(const pickup of encounter.pickups) {
+    if(pickup.id!==null)weaponSlots[selectedWeaponSlot]=pickup.id;
+    else if(pickup.kind===6)player.invuln=512;
+    else if(pickup.kind===7)bombs=Math.min(9,bombs+1);
   }
-  for (const shot of shots) { shot.x += shot.dx; shot.y += shot.dy; shot.life++; }
-  shots = shots.filter(shot => shot.x > -5 && shot.x < 261 && shot.y > -5 && shot.y < 230);
-
-  if (tick % 100 === 0 && scroll < 2550) {
-    wave++;
-    const kind = wave % 3;
-    enemies.push({ kind, x: 258, y: kind === 1 ? 96 : 200, hp: kind === 2 ? 5 : 2, phase: tick, shot: tick + 65 });
+  if(encounter.damagePlayer&&!player.invuln) {
+    lives--;player.invuln=100;
+    if(lives<=0){mode='title';previous=new Set(keys);return;}
   }
-  for (const enemy of enemies) {
-    enemy.x -= enemy.kind === 0 ? 0.55 : enemy.kind === 1 ? 0.32 : 0.18;
-    if (enemy.kind === 1) enemy.y = 96 + Math.sin((tick - enemy.phase) / 13) * 8;
-    if (enemy.kind === 2) {
-      enemy.y = 200;
-      if (tick >= enemy.shot) { enemy.shot = tick + 90; enemy.bullet = { x: enemy.x - 8, y: enemy.y - 5 }; }
-    }
-    if (enemy.bullet) {
-      enemy.bullet.x -= 1.25;
-      if (Math.abs(enemy.bullet.x - player.x) < 7 && Math.abs(enemy.bullet.y - player.y) < 9 && player.invuln === 0) {
-        lives--; player.invuln = 100; enemy.bullet = null;
-      }
-    }
-    if (Math.abs(enemy.x - player.x) < 11 && Math.abs(enemy.y - player.y) < 14 && player.invuln === 0) {
-      lives--; player.invuln = 100; if (lives <= 0) mode = 'title';
-    }
-  }
-  for (const shot of shots) for (const enemy of enemies) {
-    if (Math.abs(shot.x - enemy.x) < 9 && Math.abs(shot.y - enemy.y) < 12 && enemy.hp > 0) {
-      enemy.hp -= weapon === 2 ? 2 : 1; shot.x = 300;
-      if (enemy.hp <= 0) score += enemy.kind === 2 ? 500 : enemy.kind === 1 ? 200 : 100;
-    }
-  }
-  enemies = enemies.filter(enemy => enemy.hp > 0 && enemy.x > -20);
+  score=stage1Encounters.score;
   if (player.invuln) player.invuln--;
   // Stage clear must come from the end-boss defeat sequence. Distance alone
   // is not a completion condition; the old 2,600px shortcut was incorrect.
   const pose = player.ground ? (dx ? [0, 2, 4, 6, 8, 10][(tick >> 3) % 6] : 0) : [58, 59, 60, 61][(tick >> 1) % 4];
   frame = pose + (player.face < 0 ? 1 : 0);
   if (dy > 0 && player.ground) frame = 42 + (player.face < 0 ? 1 : 0);
-  if (pressed('shift')) weapon = (weapon + 1) % 4;
   previous = new Set(keys);
 }
 
@@ -378,11 +355,10 @@ function drawTitle() {
   }
 }
 function drawShots() {
-  if (images['projectile-standard'].complete) {
-    for (const shot of shots) {
-      if (weapon === 0) ctx.drawImage(images['projectile-standard'], shot.x - 4, shot.y - 4, 8, 8);
-      else { ctx.fillStyle = '#ffdc58'; ctx.fillRect(shot.x, shot.y, 5, 2); }
-    }
+  if (!images['weapon-sprites'].naturalWidth) return;
+  for (const shot of weaponDraws) {
+    const art = weaponNative?.sprites[String(shot.entry)];
+    if (art) ctx.drawImage(images['weapon-sprites'], art.x, art.y, art.size, art.size, Math.floor(shot.x), Math.floor(shot.y), art.size, art.size);
   }
 }
 function drawStage1() {
@@ -397,21 +373,20 @@ function drawStage1() {
   }
   drawPlayerAt(player.x, player.y);
   drawShots();
-  for (const enemy of enemies) {
-    const type = enemy.kind === 2 ? 23 : enemy.kind === 1 ? 15 : 10;
-    drawOriginalActor(type, enemy.x, enemy.y, tick - enemy.phase);
-    if (enemy.bullet) drawOriginalActor(24, enemy.bullet.x, enemy.bullet.y, 0);
-  }
+  for (const enemy of enemies) drawNativeActor(enemy);
   ctx.fillStyle = '#dce4ff'; ctx.font = '8px monospace';
-  ctx.fillText(`1P SCORE ${String(score).padStart(6, '0')} REST ${lives} STAGE ${stage} W${weapon + 1}`, 7, 10);
+  ctx.fillText(`1P ${String(score).padStart(6, '0')} REST ${lives} ${selectedWeaponSlot+1}:${['M','S','C','H','F','L'][weaponSlots[selectedWeaponSlot]]}`, 7, 10);
 }
-function drawOriginalActor(type, x, y, age = 0) {
-  const paletteAttribute = { 10: 0x3600, 15: 0x3e00, 23: 0x2600, 24: 0x3e00 }[type];
-  const candidates = (stage1ActorMeta?.types[String(type)] || [])
-    .filter(key => paletteAttribute === undefined ? ((stage1ActorMeta.frames[key].attr >> 9) & 7) !== 1 : stage1ActorMeta.frames[key].attr === paletteAttribute);
-  if (!candidates.length || !images['stage1-actors'].naturalWidth) return;
-  const entry = stage1ActorMeta.frames[candidates[Math.floor(Math.max(0, age) / 8) % candidates.length]];
-  ctx.drawImage(images['stage1-actors'], entry.x, entry.y, 128, 128, x - 64, y - 64, 128, 128);
+function drawNativeActor(actor) {
+  if(!actor.meta)return;
+  if(actor.type===15&&actor.state>=2) {
+    const entry=weaponNative?.pickups[actor.param];
+    if(entry&&images['weapon-pickups'].naturalWidth)ctx.drawImage(images['weapon-pickups'],entry.x,entry.y,64,64,Math.floor(actor.x)-32,Math.floor(actor.y)-32,64,64);
+    return;
+  }
+  const key=[actor.type,actor.meta,actor.attr].join('-');
+  const entry=stage1ActorMeta?.frames[key];
+  if(entry&&images['stage1-actors'].naturalWidth)ctx.drawImage(images['stage1-actors'],entry.x,entry.y,128,128,Math.floor(actor.x)-64,Math.floor(actor.y)-64,128,128);
 }
 function drawStage2Select() {
   if (stage2Data) renderMode7(stage2Data);
@@ -483,7 +458,8 @@ window.render_game_to_text = () => JSON.stringify({
   mode, stage, player: { x: player.x, y: player.y, velocity: [player.vx, player.vy], grounded: player.ground, frame, frameData: playerFrameMeta[String(frame)]?.metasprite || null },
   scroll, shots: mode === 'stage2' ? stage2Shots.length : shots.length,
   projectiles: mode === 'stage2' ? stage2Shots.map(s => ({ x: Math.round(s.x), y: Math.round(s.y), velocity: [s.dx, s.dy] })) : shots.map(s => ({ x: Math.round(s.x), y: Math.round(s.y), velocity: [s.dx, s.dy] })),
-  enemies: enemies.map(e => ({ kind: e.kind, x: Math.round(e.x), y: Math.round(e.y), hp: e.hp })), score, lives, weapon, stage2Choice,
+  enemies: enemies.map(e => ({ type:e.type,slot:e.slot,state:e.state,meta:e.meta,attr:e.attr,x:Math.round(e.x),y:Math.round(e.y),hp:e.hp })), score, lives, weapon, weaponSlots, selectedWeaponSlot, bombs, stage2Choice,
+  pendingEncounterTypes:stage1Encounters?[...stage1Encounters.pendingTypes]:[],
   stage2World: mode === 'stage2' ? { x: Math.round(stage2World.x), y: Math.round(stage2World.y) } : null,
   stage3Preview: mode === 'stage3-scroll-preview' ? { sample: stage3Sample, capture: stage3Data?.checks[stage3Sample] || null } : null,
   gamepad: { connected: gamepadState.connected, id: gamepadState.id },

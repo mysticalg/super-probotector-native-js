@@ -1,5 +1,7 @@
 # Super Probotector (Europe) reverse engineering
 
+Current continuation: [STAGE1.md](STAGE1.md) records the 2026-12-03 six-weapon/opening-encounter milestone, current acceptance criteria and remaining work. The older entries below preserve research history and are superseded where that checkpoint documents a correction.
+
 ## Verified ROM
 
 The supplied ZIP remains at `E:\Downloads\Super Probotector - The Alien Rebels (E).zip`. It contains a 1,049,088-byte `.fig` image with a 512-byte copier header. The 1,048,576-byte payload has SHA-256 `2b1ca521975c3010650fd2055be8c6b964ea4eff765ad03198ac71995285fee7`, internal title `SUPER PROBOTECTOR`, and LoROM mapping. The original archive is unmodified.

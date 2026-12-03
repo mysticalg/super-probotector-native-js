@@ -12,15 +12,15 @@ Terrain comes from foreground descriptors and the native tile-ID classification 
 
 The asset extractor had assigned the Stage 1 descriptor streams incorrectly. The foreground pool is `$0A:B064` followed by `$0A:CDBC`; the background pool is `$0A:C13B`. All three match their captured destinations (`$5000`, `$7000`, `$B000`). The corrected scenery includes foreground parts omitted by the old extractor and uses the correct background descriptors. Foreground scrolling no longer wraps across the end of the extracted strip or draws a second, incorrectly sized source rectangle over the viewport. Background movement follows the observed 1:8 scroll relationship.
 
-The enemy rectangles and their rectangular bullets have been replaced with extracted original sprites. The current actor atlas has 58 observed frames, with native metasprite offsets, tile addressing, flips and CGRAM palettes. It includes carriers, the car, soldiers, snipers, dogs, debris, enemy shots and explosions. **Encounter behavior and animation selection are still provisional**; drawing authentic frames does not establish a complete native enemy implementation. Alternate weapon attacks still contain prototype logic/art and are not accepted as complete. The temporary fall/respawn response also remains provisional.
+The latest atlas has 211 original actor frames, expanded from captured frames using the animation pointers in translated routines. Metasprites are composited back to front to preserve native OAM priority, including the letters above pickup emblems. It includes carriers, the car, soldiers, snipers, dogs, debris, enemy shots and explosions. Art coverage does not establish behavior coverage: several pictured actor types still have no translated encounter implementation. The temporary damage/fall/respawn response remains provisional.
 
 The old clear-at-scroll-2600 shortcut was removed. There is currently no implemented end-boss defeat/clear flow. Stage 1 is not complete and the playtest must continue to say so.
 
 ## Required remaining work
 
 - Translate the encounter controllers and full enemy roster, including later formations, vehicles, environmental threats and the Stage 1 boss.
-- Implement every obtainable weapon/pickup using its native attack, collision and artwork. Surveying all six weapon IDs is underway; it is not implementation coverage.
-- Replace remaining alternate-weapon projectile placeholders; audit pickups, effects, scenery animation and HUD against original assets.
+- Finish weapon hit/target tracking fidelity, airborne aiming and all pickup interactions. All six firing routines are integrated, but the firing reference does not prove full enemy/boss interaction or successful acquisition along a complete level run.
+- Audit effects, scenery animation, player animation and HUD against original assets. Alternate-weapon rectangle art has been removed.
 - Implement contact/projectile damage, native death/respawn, side/ceiling/platform collision and the required special traversal states.
 - Complete the boss attacks, damage, defeat and real clear trigger; verify an end-to-end Stage 1 run.
 
@@ -43,9 +43,38 @@ The 491-frame movement fixture is in `stage1-movement-reference.json`. Original 
 
 `web/gamepad-input.js` polls the standard Gamepad API and combines one selected controller with the keyboard through a single set of held actions. D-pad overrides the corresponding stick axis; a 0.25 deadzone suppresses stick drift. Disconnecting releases pad input and can select another connected controller. Face buttons and bumpers do not create duplicate actions when pressed together. Start is latched to its action until release so holding it while entering gameplay does not immediately pause. Pause now restores its actual previous mode, including the Stage 2 overhead view. R and Back/Share restart Stage 1.
 
-The page lists the mappings and connection state. Tests cover deadzone, hot-plug, duplicate inputs and Start behavior. A Chromium test with a simulated Gamepad API also checks start, movement, fire, jump, weapon switching, pause/resume, restart, disconnect and keyboard fallback. These are simulated tests, not physical controller verification. Weapon switching remains tied to the current prototype weapon implementation until the full weapon reconstruction is integrated.
+The page lists the mappings and connection state. Tests cover deadzone, hot-plug, duplicate inputs and Start behavior. A Chromium test with a simulated Gamepad API also checks start, movement, fire, jump, weapon-slot switching, pause/resume, restart, disconnect and keyboard fallback. The user subsequently confirmed that the published controller update works on their physical pad; this does not establish behavior on other devices. Switching now selects one of two inventory slots, and collecting a weapon replaces the selected slot.
 
 ```powershell
 node tools/check_gamepad.cjs
 node tools/check_gamepad_browser.cjs --modules <npm-scratch-directory> --url <native-game-url>
 ```
+
+## Six-weapon and opening-encounter milestone — 2026-12-03
+
+`web/stage1-weapons.js` replaces the prototype firing loop. The six native weapon IDs are machine gun, spread, Crusher, homing, flame and laser. The translation includes slot admission, native cadence, fixed-point velocity vectors, spread groups, Crusher subexplosions, alternating homing updates, the flame chain, delayed laser sections and original sprite-word selection. `weapon-native.json` contains extracted tables and eight captured ground aim/muzzle states. Aimed positions now use the actual object-anchor displacement, superseding the older approximate browser muzzle values.
+
+The comparison in `check_weapons.cjs` covers 6,000 slot states across six 100-frame held-fire runs. All 4,230 occupied slot states match type, fractional X/Y, sprite word, damage value and velocity exactly. The reference is stationary rightward firing with no targets; it does not establish target tracking, reflected shots, hit effects, airborne muzzle positions or every aiming transition. The Crusher's cosmetic random sequence was translated from the native RNG; unrelated game events can alter that sequence. Hit detection has a smoke check but still needs original target/boss comparisons.
+
+`web/stage1-encounters.js` now consumes the stage event records. The old every-100-ticks enemies and sinusoidal movement were removed. Translated opening paths cover event types 11 (soldier generator), 15 (weapon carrier), 17 (car) and 18 (grenadier), plus their soldier/grenade/projectile/debris/effect children. Cars separate solid actors and the player, and their native hit counter can be depleted. Carriers drop their parameter-selected pickup; weapon kinds 1–5 equip the selected slot, 6 grants temporary protection and 7 adds a reserve bomb. Bomb activation and its native sequence are not yet implemented.
+
+`check_encounters.cjs` compares 1,329 actor states over the first 370 natural-input ROM frames. It checks actor slot, type, fractional position, metasprite, palette attributes, state and animation sequence/timer. Camera, player state and RNG samples are supplied from that reference, so this is an isolated actor comparison rather than proof of an exact integrated ROM run. Later player-contact interactions diverge and remain open. The pickup lifecycle also has a controlled smoke check.
+
+Untranslated stage event types remain explicit in `pendingEncounterTypes` in the text state. They are currently skipped instead of spawning substitute enemies. Types still requiring implementation include 1–9, 13, 23, 30, 42–44, 47, 49 and 51–54. These include controllers and scenery as well as enemies. The event roster cannot be called complete, and neither the mid-stage set pieces nor the end boss have a finished browser implementation.
+
+Browser checks pass for opening movement/fire/combat, all six renderers with original projectile assets, a controlled carrier damage → drop → collection → equipped-weapon-fire flow, keyboard and simulated pad input, and the existing Stage 3 six-view pixel comparisons. The browser fixtures explicitly equip each weapon or arrange a carrier for focused checks; those fixtures do not prove natural acquisition or a successful end-to-end level run. Captured screenshots and browser reports live outside the source repository.
+
+```powershell
+node tools/check_weapons.cjs
+node tools/check_encounters.cjs
+node tools/check_combat_browser.cjs --modules <npm-scratch-directory> --url <native-game-url> --output <report-directory>
+node tools/capture_weapon_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> --output <capture-directory>
+node tools/capture_object_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> --output <object-reference.json>
+python tools/build_weapon_assets.py --rom <ROM> --captures <weapon-capture-directory>
+python tools/build_object_data.py --rom <ROM>
+python tools/build_stage1_sprites.py --rom <ROM> --scout <actor-capture-directory> --object-data web/assets/stage1-object-data.json
+```
+
+The recovered actor scout under `work/stage1-complete-survey` used invulnerability/player-position interventions and stalled at scroll 4352. It is useful for original art extraction and routine discovery only. It is not a successful Stage 1 traversal, and its comment saying “controller-only” is stale. The committed `capture_object_reference.cjs` uses natural inputs and makes no such gameplay interventions.
+
+Next: implement the native player contact/death/respawn state machine, then translate the missing turret/dog/sniper and set-piece event paths. Continue to the Stage 1 end boss and its actual clear predicate. Do not mark Stage 1 complete until the whole required roster, obtainable weapon flows and boss/clear pass a complete run.

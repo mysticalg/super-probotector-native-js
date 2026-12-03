@@ -1,0 +1,58 @@
+// Rendered combat checks use isolated fixture arrangements where stated.
+const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
+const {createRequire}=require('node:module'),{parseArgs}=require('node:util');
+const {values}=parseArgs({options:{modules:{type:'string'},url:{type:'string'},output:{type:'string'}}});
+if(!values.modules||!values.url||!values.output)throw Error('Required: --modules --url --output');
+const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('playwright');
+(async()=>{
+  fs.mkdirSync(values.output,{recursive:true});
+  const browser=await chromium.launch();
+  try {
+    const page=await browser.newPage({viewport:{width:1000,height:1150}}),errors=[];
+    await page.addInitScript(()=>window.requestAnimationFrame=()=>0);
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});
+    await page.goto(values.url);
+    assert.match(await page.title(),/Super Probotector/);
+    await page.waitForFunction(()=>stage1Terrain&&stage1ObjectData&&weaponNative&&stage1ActorMeta&&Object.values(images).every(i=>i.naturalWidth),undefined,{polling:50}).catch(async error=>{
+      console.error({errors,loadState:await page.evaluate(()=>({terrain:!!stage1Terrain,objects:!!stage1ObjectData,weapons:!!weaponNative,actors:!!stage1ActorMeta,
+        images:Object.fromEntries(Object.entries(images).map(([name,image])=>[name,[image.complete,image.naturalWidth]]))}))});throw error;
+    });
+    await page.keyboard.press('Enter');await page.evaluate(()=>advanceTime(17));
+    await page.keyboard.down('ArrowRight');await page.keyboard.down('z');
+    await page.evaluate(()=>advanceTime(5000));
+    await page.keyboard.up('ArrowRight');await page.keyboard.up('z');
+    const opening=await page.evaluate(()=>({state:JSON.parse(render_game_to_text()),
+      missing:enemies.filter(e=>e.meta&&!(e.type===15&&e.state>=2)&&!stage1ActorMeta.frames[[e.type,e.meta,e.attr].join('-')]).map(e=>[e.type,e.meta,e.attr])}));
+    assert.equal(opening.state.mode,'play');assert.ok(opening.state.scroll>300);
+    assert.deepEqual(opening.missing,[]);
+    await page.screenshot({path:path.join(values.output,'opening-combat.png'),fullPage:true});
+    const weapons=[];
+    // Fixture-only equip each weapon to exercise all six renderers independently.
+    for(let id=0;id<6;id++) {
+      const result=await page.evaluate(id=>{start();weaponSlots[0]=id;keyboardKeys.add('z');
+        for(let n=0;n<20;n++)update();keyboardKeys.clear();draw();
+        return {id,types:[...new Set(stage1Weapons.slots.filter(p=>p.type).map(p=>p.type))],
+          drawn:weaponDraws.length,missing:weaponDraws.filter(p=>!weaponNative.sprites[p.entry]).length};},id);
+      assert.ok(result.drawn>0);assert.equal(result.missing,0);weapons.push(result);
+      if(id===4)await page.screenshot({path:path.join(values.output,'original-flame.png'),fullPage:true});
+    }
+    // Fixture arranges the actual translated S carrier near the player. Damage,
+    // drop, collection, inventory replacement and firing then use normal updates.
+    const pickup=await page.evaluate(()=>{
+      start();stage1Encounters.eventIndex=stage1Terrain.events.length;
+      stage1Encounters.allocate(15,0x300,0x340,{x:84,y:188,param:1,state:1,attr:0x3e00,flags:0x12,width:16,height:-16,aux:188});
+      keyboardKeys.add('z');for(let n=0;n<12;n++)update();keyboardKeys.add('arrowright');
+      for(let n=0;n<70;n++)update();keyboardKeys.clear();draw();
+      return {slots:weaponSlots.slice(),types:[...new Set(stage1Weapons.slots.filter(p=>p.type).map(p=>p.type))]};
+    });
+    assert.equal(pickup.slots[0],1,'Collected spread pickup equips selected weapon slot');
+    assert.ok(pickup.types.some(type=>type===1||type===2),'Equipped spread weapon fires');
+    assert.deepEqual(errors,[]);
+    const report={environment:{url:values.url,viewport:[1000,1150],browser:'Playwright Chromium',browserPlugin:'not available'},
+      opening:opening.state,weapons,pickup,errors,
+      limits:'Opening combat and isolated equip/pickup fixtures; no end-to-end Stage 1 completion claim.'};
+    fs.writeFileSync(path.join(values.output,'combat-checks.json'),JSON.stringify(report,null,2)+'\n');
+    console.log(JSON.stringify({openingScroll:opening.state.scroll,weapons,pickup,errors},null,2));
+  } finally {await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});
