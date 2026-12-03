@@ -341,7 +341,7 @@ function update() {
     else if(pickup.kind===7)bombs=Math.min(9,bombs+1);
   }
   if(encounter.damagePlayer&&!player.invuln&&stage1Physics.lifeMode<7) {
-    stage1Physics.kill();weaponSlots[selectedWeaponSlot]=0;
+    stage1Physics.pendingDamage=true;weaponSlots[selectedWeaponSlot]=0;
   }
   score=stage1Encounters.score;
   // Stage clear must come from the end-boss defeat sequence. Distance alone

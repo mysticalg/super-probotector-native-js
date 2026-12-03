@@ -82,7 +82,6 @@
         Object.assign(a,{meta:0xb374,flags:0x4013,attr:0x3e00,wait:128,aux:512,extra:1024,hp:16,width:52,height:-40,state:1});return;
       }
       if(a.state===1) {
-        this.solidPlayer(a);
         this.solidActors(a);
         if(a.hp>=0)return;
         Object.assign(a,{state:2,flags:3,meta:0xb3c1,seq:0,vx:-.5,vy:-5,wait:96});
@@ -148,13 +147,20 @@
     }
     solidPlayer(solid) { // Common $01:9D60 solid-object separation.
       const player=this.player;if(!player||!player.flags)return;
-      const sx=Math.floor(solid.x),sy=Math.floor(solid.y),x=Math.floor(player.x),y=Math.floor(player.y);
-      const right=sx+solid.width-x,left=x+6-sx,top=y-(sy+solid.height),bottom=sy-(y-36);
+      const contact=this.physics.contact;
+      const sx=Math.floor(solid.x),sy=Math.floor(solid.y),x=contact?.screenX??Math.floor(player.x),y=contact?Math.floor(contact.y):Math.floor(player.y);
+      const bounds=contact?.bounds??player.bounds??{right:x+6,top:y-35};
+      const right=sx+solid.width-x,left=bounds.right-sx,top=y-(sy+solid.height),bottom=sy-bounds.top;
       if(right<0||left<0||top<=0||bottom<=0)return;
-      const fx=this.physics.x-Math.floor(this.physics.x),fy=this.physics.y-Math.floor(this.physics.y);
+      const oldX=contact?.worldX??this.physics.x,oldY=contact?.y??this.physics.y;
+      const fx=oldX-Math.floor(oldX),fy=oldY-Math.floor(oldY);
       if(Math.min(top,bottom)<Math.min(right,left)) {
         if(top<bottom&&this.physics.vy>=0){this.physics.y=sy+solid.height+1+fy;this.physics.vy=0;this.physics.grounded=true;}
-      } else this.physics.x=this.camera+(right<left?sx+solid.width-1:sx-6+1)+fx;
+      } else {
+        this.physics.x=this.camera+(right<left?sx+solid.width-1:x-bounds.right+sx+1)+fx;
+        this.physics.blocked|=right<left?0x200:0x400;
+        if(this.physics.lifeMode>=7)this.physics.deathVx=0;
+      }
       player.x=Math.floor(this.physics.x)-this.camera;player.y=Math.floor(this.physics.y);player.worldX=this.physics.x;
     }
     grenadier(a,player) { // $01:CA4B-$CB9F
@@ -352,6 +358,7 @@
         else if(a.type===16)this.debris(a);
         if(a.remove)this.actors.delete(slot);
       }
+      for(const a of this.actors.values())if(a.type===17&&a.state===1)this.solidPlayer(a);
       const old=this.random[0];this.rngX=(old<<1)&65535;this.rngY=((this.random[1]<<1)|(old>>>15))&65535;
       if(!(old&32768)){this.rngX^=0x2125;this.rngY^=0x1010;}
       return {actors:[...this.actors.values()],pickups:this.pickups,patches:this.patches,damagePlayer:this.damagePlayer,pendingTypes:[...this.pendingTypes]};

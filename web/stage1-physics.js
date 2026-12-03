@@ -6,7 +6,11 @@
   class Stage1Physics {
     constructor(data) { this.data = data; this.reset(); }
     reset() { this.x = 56; this.y = 200; this.vy = 0; this.grounded = true; this.face = 1; this.camera = 0; this.renderCamera = 0; this.lastJump = false; this.pendingJump = false;
-      this.lifeMode=0;this.lives=3;this.grace=0;this.deathPose=232;this.lifeTimer=0;this.deathInitial=false;this.deathVx=0; }
+      this.lifeMode=0;this.lives=3;this.grace=0;this.deathPose=232;this.lifeTimer=0;this.deathInitial=false;this.deathVx=0;this.blocked=0;this.contact=null;this.pendingDamage=false; }
+    cacheContact(x,y) {
+      this.contact={worldX:x,y,screenX:Math.floor(x)-this.camera,
+        bounds:{left:Math.floor(x)-this.camera,right:Math.floor(x)-this.camera+6,bottom:Math.floor(y),top:Math.floor(y)-35}};
+    }
     kill() { // $01:989F, caller supplies an actual hazard/contact result.
       if(this.lifeMode>=7)return;
       this.lifeMode=7;this.lifeTimer=40;this.deathPose=232;this.grace=0;
@@ -20,7 +24,7 @@
         pose:this.lifeMode===7||this.lifeMode===8?this.deathPose:this.lifeMode===4?211:null,fallen:false};
     }
     lifeStep({horizontal=0}={}) { // $01:9914-$99ED, normal Stage 1 respawn scan.
-      const oldX=this.x,oldMode=this.lifeMode;this.renderCamera=this.camera;
+      const oldX=this.x,oldY=this.y,oldMode=this.lifeMode;this.renderCamera=this.camera;
       if(this.lifeMode===7) {
         if(!this.deathInitial) {
           this.lifeTimer--;
@@ -36,7 +40,7 @@
         this.x=this.camera+Math.max(10,Math.min(240,Math.floor(next)-this.camera))+fraction;
         this.y+=this.vy;
       } else if(this.lifeMode===8) {
-        if(--this.lifeTimer<0){this.y=0;this.lifeMode=14;this.lives=Math.max(0,this.lives-1);}
+        if(--this.lifeTimer<0){this.x=this.camera+10+(this.x-Math.floor(this.x));this.y=0;this.lifeMode=14;this.lives=Math.max(0,this.lives-1);}
       } else if(this.lifeMode===14) {
         if(this.lives)this.lifeMode=15;
       } else if(this.lifeMode===15) {
@@ -48,6 +52,8 @@
           if(this.terrain(x,y)){spawn={x,y};break;}
         }
         this.x=spawn?spawn.x+fraction:this.camera+128+fraction;
+        this.x+=horizontal>0?1+0x6800/65536:horizontal<0?-2+0x97ff/65536:0;
+        this.blocked=0;
         this.y=spawn?Math.max(32,spawn.y-56):128;this.vy=-2;this.face=1;
         this.lifeMode=4;this.grace=95;this.y+=this.vy;
       } else if(this.lifeMode===4) {
@@ -58,6 +64,7 @@
         else {if(Math.floor(this.vy)<6)this.vy+=.25;this.y+=this.vy;}
       }
       const view=this.lifeView(oldX);
+      this.cacheContact(oldX,oldY);
       if(oldMode===4)view.pose=211;
       return view;
     }
@@ -99,14 +106,15 @@
       return true;
     }
     step({ horizontal = 0, jump = false, down = false } = {}) {
+      if(this.pendingDamage){this.pendingDamage=false;this.kill();}
       if(this.lifeMode){this.lastJump=jump;this.pendingJump=false;return this.lifeStep({horizontal});}
       this.grace=Math.max(0,this.grace-1);
-      const oldX = this.x;
+      const oldX = this.x,oldY=this.y,blocked=this.blocked;this.blocked=0;
       const jumpEdge = this.pendingJump;
       this.pendingJump = jump && !this.lastJump; this.lastJump = jump;
       if (horizontal) this.face = horizontal;
       // $01:A78F/$A7B3: asymmetric signed fixed-point words from the ROM.
-      this.x += horizontal > 0 ? 1 + 0x6800 / 65536 : horizontal < 0 ? -2 + 0x97ff / 65536 : 0;
+      this.x += horizontal > 0 ? (blocked&0x400?0:1 + 0x6800 / 65536) : horizontal < 0 ? (blocked&0x200?0:-2 + 0x97ff / 65536) : 0;
       this.x = Math.max(this.camera + 10, Math.min(this.data.width - 16, this.x));
       if (this.grounded) {
         this.grounded = this.support(false);
@@ -121,6 +129,7 @@
       }
       this.renderCamera = this.camera;
       this.camera = Math.max(this.camera, Math.floor(oldX) - 127);
+      this.cacheContact(oldX,oldY);
       return { worldX: this.x, x: Math.floor(this.x) - this.camera, y: Math.floor(this.y),
         vx: this.x - oldX, vy: this.vy, ground: this.grounded, face: this.face,
         camera: this.camera, renderCamera: this.renderCamera, fallen: this.y >= 288, crouched: down && this.grounded,

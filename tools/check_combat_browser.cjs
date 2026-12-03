@@ -122,6 +122,18 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
     assert.deepEqual(wallAmbush.missing,[]);assert.equal(wallAmbush.fragmentCount,6);
     assert.ok(wallAmbush.types.includes(53)&&wallAmbush.types.includes(10)&&wallAmbush.types.includes(24));
     assert.equal(wallAmbush.patch.pointer,0xafdf);
+    // Natural Right input in the actual browser integration: no fixture actors,
+    // protected player, injected RNG or reference state supplied to the game.
+    const naturalContact=await page.evaluate(()=>{
+      start();keyboardKeys.add('arrowright');const frames=[];
+      for(let n=0;n<480;n++){update();frames.push([stage1Physics.x,stage1Physics.y,stage1Physics.camera,stage1Physics.lifeMode,lives]);}
+      keyboardKeys.clear();return frames;
+    });
+    const contactReference=require('../reverse-engineering/stage1-contact-reference.json');
+    for(const [n,{after:f}]of contactReference.frames.entries()) {
+      const w=f.words,y=w[7]&32768?w[7]-65536:w[7];
+      assert.deepEqual(naturalContact[n],[w[5]+f.scroll+w[4]/65536,y+w[6]/65536,f.scroll,w[9],f.lives],`Browser natural contact frame ${n}`);
+    }
     const death=await page.evaluate(()=>{
       start();stage1Encounters.eventIndex=stage1Terrain.events.length;stage1Physics.kill();advanceTime(17);
       return {life:JSON.parse(render_game_to_text()).life,frame,meta:playerFrameMeta[frame]?.metasprite};
@@ -137,9 +149,9 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
     assert.equal(await page.evaluate(()=>lives),3);
     assert.deepEqual(errors,[]);
     const report={environment:{url:values.url,viewport:[1000,1150],browser:'Playwright Chromium',browserPlugin:'not available'},
-      opening:opening.state,weapons,pickup,enemies,turretOpen,turretDefeat,wallAmbush,death,respawn:respawn.life,retry:'passed',errors,
+      opening:opening.state,weapons,pickup,enemies,turretOpen,turretDefeat,wallAmbush,naturalContact:{frames:naturalContact.length,reference:'exact player fractions/camera/life/lives, no injected RNG'},death,respawn:respawn.life,retry:'passed',errors,
       limits:'Opening combat and isolated equip/pickup fixtures; no end-to-end Stage 1 completion claim.'};
     fs.writeFileSync(path.join(values.output,'combat-checks.json'),JSON.stringify(report,null,2)+'\n');
-    console.log(JSON.stringify({openingScroll:opening.state.scroll,weapons,pickup,enemies,turretDefeat,wallAmbush,death,respawn:respawn.life,retry:'passed',errors},null,2));
+    console.log(JSON.stringify({openingScroll:opening.state.scroll,weapons,pickup,enemies,turretDefeat,wallAmbush,naturalContactFrames:naturalContact.length,death,respawn:respawn.life,retry:'passed',errors},null,2));
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
