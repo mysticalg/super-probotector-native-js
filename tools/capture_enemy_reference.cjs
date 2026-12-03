@@ -10,6 +10,7 @@ const initial=r.save(),m=r.snes.ram,w=r.word;
 function put(a,n){m[a]=n&255;m[a+1]=(n>>>8)&255;}
 const scenes=[];
 for(const setup of [
+  {name:'wall-ambush',type:53,x:200,y:152,parameter:8,playerX:56,playerY:200,frames:140},
   {name:'turret-fire',type:13,x:180,y:200,parameter:0,playerX:56,playerY:200,frames:240},
   {name:'turret-destroy',type:13,x:180,y:200,parameter:0,playerX:56,playerY:200,frames:100,hitAt:60},
   {name:'dog-charge',type:30,x:80,y:190,playerX:200,playerY:200,frames:100},

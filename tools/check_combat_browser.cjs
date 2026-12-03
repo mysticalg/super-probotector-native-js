@@ -102,6 +102,26 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
     assert.ok(turretDefeat.fired);assert.ok(turretDefeat.damaged);assert.equal(turretDefeat.remaining,0);
     assert.equal(turretDefeat.patches[0].pointer,0xb067,'Crouched machine gun fire destroys turret and updates original ground art');
     await page.screenshot({path:path.join(values.output,'original-turret-destroyed.png'),fullPage:true});
+    const wallAmbush=await page.evaluate(()=>{
+      start();stage1Encounters.eventIndex=stage1Terrain.events.length;
+      stage1Physics.camera=stage1Physics.renderCamera=1024;stage1Physics.x=1151;
+      stage1Encounters.camera=1024;player.invuln=512;
+      stage1Encounters.allocate(53,0x300,0x340,{x:192,y:152,param:8,spawnWorldX:1216});
+      const missing=new Set(),types=new Set(),states=new Set();let fragmentCount=0;
+      for(let n=0;n<100;n++) {
+        update();
+        fragmentCount=Math.max(fragmentCount,[...stage1Encounters.actors.values()].filter(a=>a.type===16).length);
+        for(const a of stage1Encounters.actors.values()) {
+          types.add(a.type);if(a.slot===0x300)states.add(a.state);
+          if(a.meta&&!stage1ActorMeta.frames[[a.type,a.meta,a.attr].join('-')])missing.add([a.type,a.meta,a.attr].join('-'));
+        }
+      }
+      draw();return {missing:[...missing],types:[...types],states:[...states],fragmentCount,
+        patch:[...stage1Encounters.backgrounds.values()][0]};
+    });
+    assert.deepEqual(wallAmbush.missing,[]);assert.equal(wallAmbush.fragmentCount,6);
+    assert.ok(wallAmbush.types.includes(53)&&wallAmbush.types.includes(10)&&wallAmbush.types.includes(24));
+    assert.equal(wallAmbush.patch.pointer,0xafdf);
     const death=await page.evaluate(()=>{
       start();stage1Encounters.eventIndex=stage1Terrain.events.length;stage1Physics.kill();advanceTime(17);
       return {life:JSON.parse(render_game_to_text()).life,frame,meta:playerFrameMeta[frame]?.metasprite};
@@ -117,9 +137,9 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
     assert.equal(await page.evaluate(()=>lives),3);
     assert.deepEqual(errors,[]);
     const report={environment:{url:values.url,viewport:[1000,1150],browser:'Playwright Chromium',browserPlugin:'not available'},
-      opening:opening.state,weapons,pickup,enemies,turretOpen,turretDefeat,death,respawn:respawn.life,retry:'passed',errors,
+      opening:opening.state,weapons,pickup,enemies,turretOpen,turretDefeat,wallAmbush,death,respawn:respawn.life,retry:'passed',errors,
       limits:'Opening combat and isolated equip/pickup fixtures; no end-to-end Stage 1 completion claim.'};
     fs.writeFileSync(path.join(values.output,'combat-checks.json'),JSON.stringify(report,null,2)+'\n');
-    console.log(JSON.stringify({openingScroll:opening.state.scroll,weapons,pickup,enemies,turretOpen,turretDefeat,death,respawn:respawn.life,retry:'passed',errors},null,2));
+    console.log(JSON.stringify({openingScroll:opening.state.scroll,weapons,pickup,enemies,turretDefeat,wallAmbush,death,respawn:respawn.life,retry:'passed',errors},null,2));
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

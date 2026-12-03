@@ -119,3 +119,9 @@ All earlier movement, six-weapon, opening-actor, life-state, keyboard/controller
 python tools/build_turret_assets.py --rom <ROM>
 node tools/check_enemies.cjs
 ```
+
+## Wall ambush milestone — 2026-12-03
+
+Event type 53 translates `$01:BA98-$BB99`. Approaching soldiers break the original wall tile pair at their native destination, emit six original debris actors, jump out, land and enter the red infantry walking/firing path. The shared debris routine now preserves the native blink, ground snap and bounce behavior. Its original `$06:B1EB` frame and palette `$3400` are decoded using a captured type-53 graphics/palette state, bringing the actor atlas to 212 frames. No replacement art was drawn.
+
+The controlled suite now checks **2,691 actor states** in thirteen fixtures. The additional ambush trace follows the background write, all six debris pieces, emergence, landing, conversion to infantry, aimed shot and resumed movement. It also caught the existing red infantry sequence change incorrectly clearing its animation timer, and fractional spawn coordinates leaking into emitted enemy bullets; these now match the original. Native cached carry behavior adds one fractional unit to the ambush's descending acceleration and is preserved. The four native ambush tilemap positions are checked against their stage event records, and the original broken-wall tile words match the captured PPU update. Browser checks cover the full isolated ambush flow with no missing original frames. Natural encounter ordering, complete contact interactions, other set pieces and the boss/clear remain unverified or unfinished as described above.

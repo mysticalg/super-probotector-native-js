@@ -87,7 +87,7 @@
         if(a.hp>=0)return;
         Object.assign(a,{state:2,flags:3,meta:0xb3c1,seq:0,vx:-.5,vy:-5,wait:96});
         const metas=this.data.tables.B1AD,ys=this.data.tables.B1B9,xs=this.data.tables.B1C5;
-        for(let n=5;n>0;n--)this.allocate(16,0x300,0x780,{x:a.x,y:a.y,meta:metas[n],attr:0x3e00,flags:3,vx:s16(xs[n]),vy:s16(ys[n]),aux:s16(ys[n]),wait:64,state:1});
+        for(let n=5;n>0;n--)this.allocate(16,0x300,0x780,{x:a.x,y:a.y,meta:metas[n],backupMeta:metas[n],attr:0x3e00,flags:3,vx:s16(xs[n]),vy:s16(ys[n]),aux:s16(ys[n]),wait:64});
         return;
       }
       if(!--a.wait){a.remove=true;return;}
@@ -118,13 +118,13 @@
       if(a.hp<0||a.extra<0){this.dead(a);return;}
       if(a.state===2) {
         if(a.x>=32&&a.x<208&&--a.wait<0) {
-          a.wait=6;a.vx=0;this.sequence(a,0xafc7);a.state=3;
+          a.wait=6;a.vx=0;a.seq=0xafc7;a.state=3;
         }
       } else if(a.state===3) {
         if(!a.seq) {
           a.state=1;this.sequence(a,0xafad);a.wait=0x7000;
           a.face=a.x>=128?0:2;a.vx=a.face?-2+0x97ff/65536:1+0xa800/65536;
-        } else if(!--a.wait) this.enemyShot(a.x+(a.face?0:8),a.y-22,a.face?48:16);
+        } else if(!--a.wait) this.enemyShot(Math.floor(a.x)+(a.face?0:8),Math.floor(a.y)-22,a.face?48:16);
       }
       if((a.state===1||a.state===2)&&a.collisionBits) {
         const bits=a.collisionBits;a.collisionBits=0;
@@ -238,8 +238,8 @@
       this.sequence(a,0xc79d);this.score+=100;
     }
     patchTurret(a) { // $01:C12B -> $00:FE1A, two vertically stacked 32px descriptors.
-      this.patches.push({address:this.table('B047',a.param>>1),pointer:a.patchPointer,
-        worldX:a.patchWorldX,y:160});
+      const address=this.table('B047',a.param>>1);
+      this.patches.push({address,pointer:a.patchPointer,worldX:a.patchWorldX,y:((address&1023)>>5)*8});
       a.patchDirty=0;
     }
     turret(a) { // $01:C047-$C17D
@@ -274,6 +274,41 @@
         if(!(this.phase&7)){const effect=this.effect(Math.floor(a.x)+(this.random[1]&31),200,0xc4df,0x300);if(effect)effect.vy=-1;}
       }
     }
+    ambush(a) { // $01:BA98-$BB99, infantry emerging through the wall.
+      if(a.hp<0){a.hp=0;this.dead(a);return;}
+      if(!a.state){Object.assign(a,{patchPointer:0xafdf,patchDirty:1,flags:1,
+        patchWorldX:a.spawnWorldX??Math.floor(a.x)+this.camera,hp:this.table('AFF5',this.difficulty),state:1});return;}
+      if(a.state===1){if(a.x<208)a.state=2;return;}
+      if(a.state===2) {
+        if(a.patchDirty){if((this.phase&3)===3)this.patchTurret(a);return;}
+        Object.assign(a,{flags:3,vy:-3,meta:0xb1c1,attr:0x3600,state:3});
+        for(let n=5;n>=0;n--)this.allocate(16,0x300,0x780,{x:Math.floor(a.x)+s16(this.table('AF7D',n)),
+          y:s16(this.table('AF89',n)),vx:s16(this.table('AFA1',n))+this.table('AF95',n)/65536,
+          flags:1,wait:32,attr:0x3400,aux:-2,meta:0xb1eb,backupMeta:0xb1eb});
+        return;
+      }
+      if(a.state===3&&Math.floor(a.vy)>=0){a.flags=0x81f;a.width=16;a.height=-32;a.state=4;}
+      if(a.state===4) {
+        if(a.collisionBits){this.dead(a);return;}
+        if(Math.floor(a.y)>200) {
+          a.type=10;a.y=200+(a.y-Math.floor(a.y));a.vy=0;a.face=a.x>=128?2:0;
+          a.vx=a.face?-2+0x97ff/65536:1+0xa800/65536;
+          a.hp=this.table('AFF5',this.difficulty);a.state=2;a.wait=8;a.extra=3;this.sequence(a,0xafad);return;
+        }
+      }
+      // BB84's CMP leaves carry set on the descending path.
+      a.vy+=.1875+(a.state===4?1/65536:0);
+    }
+    debris(a) { // $01:C973-$C9BD, native blink and terrain bounce.
+      if(!--a.wait){a.remove=true;return;}
+      if(a.wait<16)a.meta=(this.phase&1)?a.backupMeta:0;
+      if(Math.floor(a.vy)>=0&&this.physics.terrain(a.x+this.camera,a.y)) {
+        a.y=Math.floor(a.y)&~7;a.vy=0;
+        if(!a.aux)return;
+        a.aux++;a.vy=a.aux;
+      }
+      a.vy+=.15625;
+    }
     step({camera=0,player={x:56,y:200,flags:1},random=null,phase=null}={}) {
       const delta=camera-this.camera;this.camera=camera;this.phase=phase??this.phase+1;
       this.player=player;
@@ -283,7 +318,7 @@
       this.pickups=[];this.damagePlayer=false;this.patches=[];
       while(this.eventIndex<this.terrain.events.length&&this.terrain.events[this.eventIndex].trigger<=camera) {
         const event=this.terrain.events[this.eventIndex];
-        if(![11,13,15,17,18,23,30].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
+        if(![11,13,15,17,18,23,30,53].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
         const a=this.allocate(event.type,event.slotStart,event.slotEnd,{x:event.spawnX+camera-event.trigger,y:event.spawnY,param:event.parameter,spawnWorldX:event.trigger+event.spawnX});
         if(!a)break;
         this.eventIndex++;
@@ -306,6 +341,7 @@
         else if(a.type===23)this.sniper(a,player);
         else if(a.type===30)this.dog(a,player);
         else if(a.type===13)this.turret(a);
+        else if(a.type===53)this.ambush(a);
         else if(a.type===24) { // $01:CFDA, palette cycle and deferred contact removal.
           if(!a.state){a.flags=0x180f;a.width=8;a.height=-8;a.seq=0;a.meta=0xaf55;a.state=1;}
           else if(a.contact){a.flags=0x8000;a.remove=true;}
@@ -313,7 +349,7 @@
         }
         else if(a.type===27) { if(!--a.wait){a.y-=16;a.vx=0;a.vy=-1+(a.vy-Math.floor(a.vy));a.type=29;a.meta=0xaea0;a.flags=3;a.face=0;a.attr=0x3200;this.sequence(a,0xc4df);}else a.vy+=.25; }
         else if(a.type===29) { if(!a.seq)a.remove=true; else a.attr=this.data.sequences[a.seq].left; }
-        else if(a.type===16) { if(!--a.wait)a.remove=true;else a.vy+=.15625; }
+        else if(a.type===16)this.debris(a);
         if(a.remove)this.actors.delete(slot);
       }
       const old=this.random[0];this.rngX=(old<<1)&65535;this.rngY=((this.random[1]<<1)|(old>>>15))&65535;

@@ -20,6 +20,13 @@ def main():
         extra=json.loads(a.object_data.read_text())
         additions=[]
         seen={(f['type'],f['meta'],f['attr']) for f in survey['art']}
+        for variant in extra.get('variants',[]):
+            key=(variant['type'],variant['meta'],variant['attr'])
+            if key in seen:continue
+            seen.add(key)
+            frame=next(f for f in survey['art']if f['type']==variant['sourceType']and f['meta']>=0x8000)
+            additions.append({**frame,**{k:variant[k]for k in ['type','meta','attr']},
+                              'captureKey':'-'.join(str(frame[k])for k in ['type','meta','attr'])})
         for kind,metas in extra['metas'].items():
             samples=[f for f in survey['art'] if f['type']==int(kind) and f['meta']>=0x8000]
             if not samples:continue

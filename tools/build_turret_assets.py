@@ -1,4 +1,4 @@
-"""Extract the five original two-block pop-up turret background updates."""
+"""Extract original two-block turret and wall-ambush background updates."""
 import argparse, hashlib, json
 from pathlib import Path
 from PIL import Image
@@ -15,8 +15,9 @@ def main():
     tiles=b''.join(decompress(rom,p)[0]for p in [0x098000,0x09998e,0x09b32d,0x09cd49])
     colors=palette(b''.join(rom[o:o+32]for o in [0x400ac,0x400cc,0x40192,0x401b2,0x401d2,0x401f2,0x40212,0x40232]))
     pals=[colors[i:i+16]for i in range(0,128,16)]
-    atlas=Image.new('RGBA',(32*5,64));frames={}
-    for i,pointer in enumerate(range(0xb057,0xb068,4)):
+    pointers=[*range(0xb057,0xb068,4),0xafdf]
+    atlas=Image.new('RGBA',(32*len(pointers),64));frames={}
+    for i,pointer in enumerate(pointers):
         ids=[word(rom,offset(0x050000|pointer)+j*2)for j in range(2)]
         words=[]
         for y in range(8):

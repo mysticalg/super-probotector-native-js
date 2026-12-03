@@ -6,10 +6,10 @@ const art=require('../web/assets/stage1-actors.json');
 const turretArt=require('../web/assets/stage1-turrets.json');
 const signed=n=>n&32768?n-65536:n;
 let compared=0;
-for(const event of terrain.events.filter(e=>e.type===13)) {
+for(const event of terrain.events.filter(e=>e.type===13||e.type===53)) {
   const address=data.tables.B047[event.parameter>>1];
   assert.equal((event.trigger+event.spawnX)%512,(address&31)*8+(address&1024?256:0),'Native turret tilemap X aligns with event world position');
-  assert.equal(((address&1023)>>5)*8,160,'Native turret tilemap Y');
+  assert.equal(((address&1023)>>5)*8,event.type===13?160:128,'Native background object tilemap Y');
 }
 for(const {setup,frames,patches=[],appliedTiles=[]}of reference.scenes) {
   for(const native of appliedTiles)assert.deepEqual(turretArt.frames[native.pointer].tileWords,native.words,`${setup.name}: original PPU turret tiles $${native.pointer.toString(16)}`);
@@ -31,8 +31,9 @@ for(const {setup,frames,patches=[],appliedTiles=[]}of reference.scenes) {
         signed(w[13])+w[12]/65536,signed(w[15])+w[14]/65536];
       assert.deepEqual(actual,expected,`${context}: ${fields.join(', ')}`);compared++;
       if(a.type===13)assert.deepEqual([a.wait,a.patchPointer,a.patchDirty],[w[18],w[25],w[26]],`${context}: turret timers/graphics command`);
+      if(a.type===53)assert.deepEqual([a.patchPointer,a.patchDirty],[w[25],w[26]],`${context}: wall graphics command`);
       if(a.meta)assert.ok(art.frames[[a.type,a.meta,a.attr].join('-')],`${context}: original frame available`);
     }
   }
 }
-console.log(`${compared} actor states match controlled original-ROM dog/sniper/turret fixtures, including bullets, defeat and background commands.`);
+console.log(`${compared} actor states match controlled original-ROM dog/sniper/turret/wall-ambush fixtures, including bullets, defeat and background commands.`);

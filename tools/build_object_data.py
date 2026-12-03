@@ -17,7 +17,8 @@ def main():
                           (0xb289,2),(0xb28d,2),(0xb291,2),(0xb1d9,3),(0xb1df,3),(0xb1e5,2),
                           (0xb1e9,32),(0xb239,32),(0xc44f,3),(0xc455,3),(0xc49f,16),(0xc4bf,16),
                           (0xc7ab,2),(0xc7af,2),(0xc7b3,2),(0xc7a3,4),(0xc71f,3),(0xb1ad,6),(0xb1b9,6),(0xb1c5,6),
-                          (0xc45f,16),(0xc47f,16),(0xb047,8),(0xb057,10)]:
+                          (0xc45f,16),(0xc47f,16),(0xb047,8),(0xb057,10),
+                          (0xaf7d,6),(0xaf89,6),(0xaf95,6),(0xafa1,6)]:
         tables[f'{address:04X}']=[w(address+i*2)for i in range(count)]
     sequences={};metas={15:[0xb0b9,0xb0d2],17:[0xb374,0xb3c1],10:[],18:[],19:[],23:[],24:[0xaf55],27:[],29:[],30:[]}
     starts={15:[0xb183],10:[0xafad,0xafc7],17:[],18:[],19:[0xb295],23:[],24:[],27:[],29:[0xc4df,0xc527,0xc569,0xc5ab,0xc683,0xc69b],30:[0xc725,0xc763,0xc789,0xc79d]}
@@ -50,7 +51,8 @@ def main():
         enemy_vectors.append(vectors)
     # $1D:ABAD uses this DB=$05 byte lookup after the hardware division.
     angles=list(rom[offset(0x05f6ad):offset(0x05f6ad)+256])
-    data={'romSha256':EXPECTED,'tables':tables,'sequences':sequences,'metas':{str(k):sorted(set(v))for k,v in metas.items()},'enemyVectors':enemy_vectors,'angleLookup':angles}
+    data={'romSha256':EXPECTED,'tables':tables,'sequences':sequences,'metas':{str(k):sorted(set(v))for k,v in metas.items()},'enemyVectors':enemy_vectors,'angleLookup':angles,
+          'variants':[{'type':16,'meta':0xb1eb,'attr':0x3400,'sourceType':53}]}
     (ROOT/'web/assets/stage1-object-data.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
     print('Original sequence records:',len(sequences),'tables:',len(tables))
 
