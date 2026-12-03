@@ -6,16 +6,22 @@
   class Stage1Physics {
     constructor(data) { this.data = data; this.reset(); }
     reset() { this.x = 56; this.y = 200; this.vy = 0; this.grounded = true; this.face = 1; this.camera = 0; this.renderCamera = 0; this.lastJump = false; this.pendingJump = false;
-      this.lifeMode=0;this.lives=3;this.grace=0;this.deathPose=232;this.lifeTimer=0;this.deathInitial=false;this.deathVx=0;this.blocked=0;this.contact=null;this.pendingDamage=false; }
-    cacheContact(x,y) {
+      this.lifeMode=0;this.lives=3;this.grace=0;this.deathPose=232;this.lifeTimer=0;this.deathInitial=false;this.deathVx=0;this.blocked=0;this.contact=null;this.pendingDamage=false;this.autoScroll=false;this.autoFraction=0;this.cameraLocked=false;this.bodyCrouched=false;this.bodyAirborne=false; }
+    cacheContact(x,y,top=35,bottom=0) {
       this.contact={worldX:x,y,screenX:Math.floor(x)-this.camera,
-        bounds:{left:Math.floor(x)-this.camera,right:Math.floor(x)-this.camera+6,bottom:Math.floor(y),top:Math.floor(y)-35}};
+        bounds:{left:Math.floor(x)-this.camera,right:Math.floor(x)-this.camera+6,bottom:Math.floor(y)-bottom,top:Math.floor(y)-top}};
+    }
+    advanceCamera(oldX,follow=true) {
+      if(this.autoScroll){this.autoFraction+=0x6800;this.camera+=1+(this.autoFraction>>>16);this.autoFraction&=65535;this.x=Math.max(this.camera+10,this.x);}
+      else if(!this.cameraLocked&&follow)this.camera=Math.max(this.camera,Math.floor(oldX)-127);
+      if(this.cameraLocked)this.x=Math.min(this.camera+240,this.x);
     }
     kill() { // $01:989F, caller supplies an actual hazard/contact result.
       if(this.lifeMode>=7)return;
       this.lifeMode=7;this.lifeTimer=40;this.deathPose=232;this.grace=0;
       this.deathVx=this.face<0?1+0x6800/65536:-2+0x97ff/65536;
       this.vy=-5+0xdfff/65536;this.grounded=false;this.deathInitial=true;this.pendingJump=false;
+      this.bodyCrouched=false;this.bodyAirborne=false;
     }
     lifeView(oldX) {
       return {worldX:this.x,x:Math.floor(this.x)-this.camera,y:Math.floor(this.y),vx:this.x-oldX,vy:this.vy,
@@ -63,6 +69,7 @@
         if(this.vy>=0&&this.support(true)){this.lifeMode=0;this.grounded=true;this.vy=0;}
         else {if(Math.floor(this.vy)<6)this.vy+=.25;this.y+=this.vy;}
       }
+      this.advanceCamera(oldX,oldMode===4);
       const view=this.lifeView(oldX);
       this.cacheContact(oldX,oldY);
       if(oldMode===4)view.pose=211;
@@ -109,7 +116,7 @@
       if(this.pendingDamage){this.pendingDamage=false;this.kill();}
       if(this.lifeMode){this.lastJump=jump;this.pendingJump=false;return this.lifeStep({horizontal});}
       this.grace=Math.max(0,this.grace-1);
-      const oldX = this.x,oldY=this.y,blocked=this.blocked;this.blocked=0;
+      const oldX = this.x,oldY=this.y,blocked=this.blocked,wasAirborne=!this.grounded,wasCrouched=this.bodyCrouched;this.blocked=0;
       const jumpEdge = this.pendingJump;
       this.pendingJump = jump && !this.lastJump; this.lastJump = jump;
       if (horizontal) this.face = horizontal;
@@ -128,8 +135,11 @@
         if (this.vy >= 0 && this.support(true)) { this.grounded = true; this.vy = 0; }
       }
       this.renderCamera = this.camera;
-      this.camera = Math.max(this.camera, Math.floor(oldX) - 127);
-      this.cacheContact(oldX,oldY);
+      this.advanceCamera(oldX);
+      const aerial=this.bodyAirborne||!this.grounded;
+      this.cacheContact(oldX,oldY,aerial?40:wasCrouched?14:35,aerial?13:0);
+      this.bodyAirborne=wasAirborne;
+      this.bodyCrouched=down&&this.grounded&&!horizontal;
       return { worldX: this.x, x: Math.floor(this.x) - this.camera, y: Math.floor(this.y),
         vx: this.x - oldX, vy: this.vy, ground: this.grounded, face: this.face,
         camera: this.camera, renderCamera: this.renderCamera, fallen: this.y >= 288, crouched: down && this.grounded,

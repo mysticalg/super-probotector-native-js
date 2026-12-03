@@ -2540,8 +2540,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "16-45547-13312": {
-      "x": 0,
-      "y": 1792,
+      "x": 128,
+      "y": 1024,
       "type": 16,
       "metasprite": "06:B1EB",
       "attr": 13312,
@@ -4027,8 +4027,62 @@
       "vramSha256": "f27ca4c60d59683d074c5ffadbd449c2b73b5443dd5d08ccf7cda21f99f0a4eb",
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
-    "15-45241-12800": {
+    "16-46078-15872": {
+      "x": 0,
+      "y": 1792,
+      "type": 16,
+      "metasprite": "06:B3FE",
+      "attr": 15872,
+      "parts": [
+        {
+          "x": -2,
+          "y": -15,
+          "entry": 16362,
+          "size": 16
+        }
+      ],
+      "firstObservedFrame": 3212,
+      "vramSha256": "ebbd57d9abcc43d8cbc31650ca2c3da73b2db5e576c54b126aca0e24f88546f8",
+      "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
+    },
+    "16-46083-15872": {
       "x": 128,
+      "y": 1792,
+      "type": 16,
+      "metasprite": "06:B403",
+      "attr": 15872,
+      "parts": [
+        {
+          "x": -2,
+          "y": -15,
+          "entry": 16364,
+          "size": 16
+        }
+      ],
+      "firstObservedFrame": 3212,
+      "vramSha256": "ebbd57d9abcc43d8cbc31650ca2c3da73b2db5e576c54b126aca0e24f88546f8",
+      "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
+    },
+    "16-46088-15872": {
+      "x": 256,
+      "y": 1792,
+      "type": 16,
+      "metasprite": "06:B408",
+      "attr": 15872,
+      "parts": [
+        {
+          "x": -2,
+          "y": -15,
+          "entry": 16366,
+          "size": 16
+        }
+      ],
+      "firstObservedFrame": 3212,
+      "vramSha256": "ebbd57d9abcc43d8cbc31650ca2c3da73b2db5e576c54b126aca0e24f88546f8",
+      "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
+    },
+    "15-45241-12800": {
+      "x": 384,
       "y": 1792,
       "type": 15,
       "metasprite": "06:B0B9",
@@ -4076,7 +4130,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "15-45266-12800": {
-      "x": 256,
+      "x": 512,
       "y": 1792,
       "type": 15,
       "metasprite": "06:B0D2",
@@ -4136,7 +4190,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "17-46017-12800": {
-      "x": 384,
+      "x": 640,
       "y": 1792,
       "type": 17,
       "metasprite": "06:B3C1",
@@ -4238,7 +4292,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "17-46017-15872": {
-      "x": 512,
+      "x": 768,
       "y": 1792,
       "type": 17,
       "metasprite": "06:B3C1",
@@ -4340,7 +4394,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "17-46078-12800": {
-      "x": 640,
+      "x": 896,
       "y": 1792,
       "type": 17,
       "metasprite": "06:B3FE",
@@ -4358,8 +4412,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "17-46078-15872": {
-      "x": 768,
-      "y": 1792,
+      "x": 0,
+      "y": 1920,
       "type": 17,
       "metasprite": "06:B3FE",
       "attr": 15872,
@@ -4376,8 +4430,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "17-46083-12800": {
-      "x": 896,
-      "y": 1792,
+      "x": 128,
+      "y": 1920,
       "type": 17,
       "metasprite": "06:B403",
       "attr": 12800,
@@ -4394,7 +4448,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "17-46083-15872": {
-      "x": 0,
+      "x": 256,
       "y": 1920,
       "type": 17,
       "metasprite": "06:B403",
@@ -4412,7 +4466,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "17-46088-12800": {
-      "x": 128,
+      "x": 384,
       "y": 1920,
       "type": 17,
       "metasprite": "06:B408",
@@ -4430,7 +4484,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "17-46088-15872": {
-      "x": 256,
+      "x": 512,
       "y": 1920,
       "type": 17,
       "metasprite": "06:B408",
@@ -4448,7 +4502,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "10-45463-13312": {
-      "x": 384,
+      "x": 640,
       "y": 1920,
       "type": 10,
       "metasprite": "06:B197",
@@ -4490,7 +4544,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "10-45484-13312": {
-      "x": 512,
+      "x": 768,
       "y": 1920,
       "type": 10,
       "metasprite": "06:B1AC",
@@ -4532,7 +4586,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "10-46161-13312": {
-      "x": 640,
+      "x": 896,
       "y": 1920,
       "type": 10,
       "metasprite": "06:B451",
@@ -4574,8 +4628,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "10-46182-13312": {
-      "x": 768,
-      "y": 1920,
+      "x": 0,
+      "y": 2048,
       "type": 10,
       "metasprite": "06:B466",
       "attr": 13312,
@@ -4616,8 +4670,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "18-45552-12800": {
-      "x": 896,
-      "y": 1920,
+      "x": 128,
+      "y": 2048,
       "type": 18,
       "metasprite": "06:B1F0",
       "attr": 12800,
@@ -4658,7 +4712,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "18-45573-12800": {
-      "x": 0,
+      "x": 256,
       "y": 2048,
       "type": 18,
       "metasprite": "06:B205",
@@ -4700,7 +4754,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "18-45594-12800": {
-      "x": 128,
+      "x": 384,
       "y": 2048,
       "type": 18,
       "metasprite": "06:B21A",
@@ -4742,7 +4796,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "18-46271-12800": {
-      "x": 256,
+      "x": 512,
       "y": 2048,
       "type": 18,
       "metasprite": "06:B4BF",
@@ -4784,7 +4838,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "18-46271-13312": {
-      "x": 384,
+      "x": 640,
       "y": 2048,
       "type": 18,
       "metasprite": "06:B4BF",
@@ -4826,7 +4880,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "18-46292-12800": {
-      "x": 512,
+      "x": 768,
       "y": 2048,
       "type": 18,
       "metasprite": "06:B4D4",
@@ -4868,7 +4922,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "18-46292-13312": {
-      "x": 640,
+      "x": 896,
       "y": 2048,
       "type": 18,
       "metasprite": "06:B4D4",
@@ -4910,8 +4964,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-45615-8704": {
-      "x": 768,
-      "y": 2048,
+      "x": 0,
+      "y": 2176,
       "type": 23,
       "metasprite": "06:B22F",
       "attr": 8704,
@@ -4952,8 +5006,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-45636-8704": {
-      "x": 896,
-      "y": 2048,
+      "x": 128,
+      "y": 2176,
       "type": 23,
       "metasprite": "06:B244",
       "attr": 8704,
@@ -4994,7 +5048,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-45657-8704": {
-      "x": 0,
+      "x": 256,
       "y": 2176,
       "type": 23,
       "metasprite": "06:B259",
@@ -5036,7 +5090,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-45678-8704": {
-      "x": 128,
+      "x": 384,
       "y": 2176,
       "type": 23,
       "metasprite": "06:B26E",
@@ -5078,7 +5132,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-45699-8704": {
-      "x": 256,
+      "x": 512,
       "y": 2176,
       "type": 23,
       "metasprite": "06:B283",
@@ -5120,7 +5174,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-45720-8704": {
-      "x": 384,
+      "x": 640,
       "y": 2176,
       "type": 23,
       "metasprite": "06:B298",
@@ -5162,7 +5216,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-45741-8704": {
-      "x": 512,
+      "x": 768,
       "y": 2176,
       "type": 23,
       "metasprite": "06:B2AD",
@@ -5204,7 +5258,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-45762-8704": {
-      "x": 640,
+      "x": 896,
       "y": 2176,
       "type": 23,
       "metasprite": "06:B2C2",
@@ -5246,8 +5300,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-45783-8704": {
-      "x": 768,
-      "y": 2176,
+      "x": 0,
+      "y": 2304,
       "type": 23,
       "metasprite": "06:B2D7",
       "attr": 8704,
@@ -5288,8 +5342,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-45804-8704": {
-      "x": 896,
-      "y": 2176,
+      "x": 128,
+      "y": 2304,
       "type": 23,
       "metasprite": "06:B2EC",
       "attr": 8704,
@@ -5330,7 +5384,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-45804-9728": {
-      "x": 0,
+      "x": 256,
       "y": 2304,
       "type": 23,
       "metasprite": "06:B2EC",
@@ -5372,7 +5426,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-46313-8704": {
-      "x": 128,
+      "x": 384,
       "y": 2304,
       "type": 23,
       "metasprite": "06:B4E9",
@@ -5414,7 +5468,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-46334-8704": {
-      "x": 256,
+      "x": 512,
       "y": 2304,
       "type": 23,
       "metasprite": "06:B4FE",
@@ -5456,7 +5510,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-46334-9728": {
-      "x": 384,
+      "x": 640,
       "y": 2304,
       "type": 23,
       "metasprite": "06:B4FE",
@@ -5498,7 +5552,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-46355-8704": {
-      "x": 512,
+      "x": 768,
       "y": 2304,
       "type": 23,
       "metasprite": "06:B513",
@@ -5540,7 +5594,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-46376-8704": {
-      "x": 640,
+      "x": 896,
       "y": 2304,
       "type": 23,
       "metasprite": "06:B528",
@@ -5582,8 +5636,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-46376-9728": {
-      "x": 768,
-      "y": 2304,
+      "x": 0,
+      "y": 2432,
       "type": 23,
       "metasprite": "06:B528",
       "attr": 9728,
@@ -5624,8 +5678,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-46418-8704": {
-      "x": 896,
-      "y": 2304,
+      "x": 128,
+      "y": 2432,
       "type": 23,
       "metasprite": "06:B552",
       "attr": 8704,
@@ -5666,7 +5720,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-46418-9728": {
-      "x": 0,
+      "x": 256,
       "y": 2432,
       "type": 23,
       "metasprite": "06:B552",
@@ -5708,7 +5762,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-46460-8704": {
-      "x": 128,
+      "x": 384,
       "y": 2432,
       "type": 23,
       "metasprite": "06:B57C",
@@ -5750,7 +5804,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-46460-9728": {
-      "x": 256,
+      "x": 512,
       "y": 2432,
       "type": 23,
       "metasprite": "06:B57C",
@@ -5792,7 +5846,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-46481-8704": {
-      "x": 384,
+      "x": 640,
       "y": 2432,
       "type": 23,
       "metasprite": "06:B591",
@@ -5834,7 +5888,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "23-46502-8704": {
-      "x": 512,
+      "x": 768,
       "y": 2432,
       "type": 23,
       "metasprite": "06:B5A6",
@@ -5876,7 +5930,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "27-45526-8704": {
-      "x": 640,
+      "x": 896,
       "y": 2432,
       "type": 27,
       "metasprite": "06:B1D6",
@@ -5918,8 +5972,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "27-45526-9728": {
-      "x": 768,
-      "y": 2432,
+      "x": 0,
+      "y": 2560,
       "type": 27,
       "metasprite": "06:B1D6",
       "attr": 9728,
@@ -5960,8 +6014,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44699-12288": {
-      "x": 896,
-      "y": 2432,
+      "x": 128,
+      "y": 2560,
       "type": 29,
       "metasprite": "06:AE9B",
       "attr": 12288,
@@ -5978,7 +6032,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44699-15360": {
-      "x": 0,
+      "x": 256,
       "y": 2560,
       "type": 29,
       "metasprite": "06:AE9B",
@@ -5996,7 +6050,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44699-15872": {
-      "x": 128,
+      "x": 384,
       "y": 2560,
       "type": 29,
       "metasprite": "06:AE9B",
@@ -6014,7 +6068,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44704-12288": {
-      "x": 256,
+      "x": 512,
       "y": 2560,
       "type": 29,
       "metasprite": "06:AEA0",
@@ -6032,7 +6086,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44704-15360": {
-      "x": 384,
+      "x": 640,
       "y": 2560,
       "type": 29,
       "metasprite": "06:AEA0",
@@ -6050,7 +6104,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44704-15872": {
-      "x": 512,
+      "x": 768,
       "y": 2560,
       "type": 29,
       "metasprite": "06:AEA0",
@@ -6068,7 +6122,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44709-12288": {
-      "x": 640,
+      "x": 896,
       "y": 2560,
       "type": 29,
       "metasprite": "06:AEA5",
@@ -6104,8 +6158,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44709-15360": {
-      "x": 768,
-      "y": 2560,
+      "x": 0,
+      "y": 2688,
       "type": 29,
       "metasprite": "06:AEA5",
       "attr": 15360,
@@ -6140,8 +6194,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44741-12800": {
-      "x": 896,
-      "y": 2560,
+      "x": 128,
+      "y": 2688,
       "type": 29,
       "metasprite": "06:AEC5",
       "attr": 12800,
@@ -6158,7 +6212,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44741-15360": {
-      "x": 0,
+      "x": 256,
       "y": 2688,
       "type": 29,
       "metasprite": "06:AEC5",
@@ -6176,7 +6230,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44746-12800": {
-      "x": 128,
+      "x": 384,
       "y": 2688,
       "type": 29,
       "metasprite": "06:AECA",
@@ -6194,7 +6248,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44746-15360": {
-      "x": 256,
+      "x": 512,
       "y": 2688,
       "type": 29,
       "metasprite": "06:AECA",
@@ -6212,7 +6266,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44751-12288": {
-      "x": 384,
+      "x": 640,
       "y": 2688,
       "type": 29,
       "metasprite": "06:AECF",
@@ -6248,7 +6302,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44751-12800": {
-      "x": 512,
+      "x": 768,
       "y": 2688,
       "type": 29,
       "metasprite": "06:AECF",
@@ -6284,7 +6338,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44751-15360": {
-      "x": 640,
+      "x": 896,
       "y": 2688,
       "type": 29,
       "metasprite": "06:AECF",
@@ -6320,8 +6374,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44768-12800": {
-      "x": 768,
-      "y": 2688,
+      "x": 0,
+      "y": 2816,
       "type": 29,
       "metasprite": "06:AEE0",
       "attr": 12800,
@@ -6338,8 +6392,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44768-15360": {
-      "x": 896,
-      "y": 2688,
+      "x": 128,
+      "y": 2816,
       "type": 29,
       "metasprite": "06:AEE0",
       "attr": 15360,
@@ -6356,7 +6410,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44768-15872": {
-      "x": 0,
+      "x": 256,
       "y": 2816,
       "type": 29,
       "metasprite": "06:AEE0",
@@ -6374,7 +6428,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44773-12288": {
-      "x": 128,
+      "x": 384,
       "y": 2816,
       "type": 29,
       "metasprite": "06:AEE5",
@@ -6410,7 +6464,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44773-12800": {
-      "x": 256,
+      "x": 512,
       "y": 2816,
       "type": 29,
       "metasprite": "06:AEE5",
@@ -6446,7 +6500,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44773-15360": {
-      "x": 384,
+      "x": 640,
       "y": 2816,
       "type": 29,
       "metasprite": "06:AEE5",
@@ -6482,7 +6536,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44790-12288": {
-      "x": 512,
+      "x": 768,
       "y": 2816,
       "type": 29,
       "metasprite": "06:AEF6",
@@ -6518,7 +6572,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44790-12800": {
-      "x": 640,
+      "x": 896,
       "y": 2816,
       "type": 29,
       "metasprite": "06:AEF6",
@@ -6554,8 +6608,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44790-15360": {
-      "x": 768,
-      "y": 2816,
+      "x": 0,
+      "y": 2944,
       "type": 29,
       "metasprite": "06:AEF6",
       "attr": 15360,
@@ -6590,8 +6644,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44817-12288": {
-      "x": 896,
-      "y": 2816,
+      "x": 128,
+      "y": 2944,
       "type": 29,
       "metasprite": "06:AF11",
       "attr": 12288,
@@ -6626,7 +6680,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44817-12800": {
-      "x": 0,
+      "x": 256,
       "y": 2944,
       "type": 29,
       "metasprite": "06:AF11",
@@ -6662,7 +6716,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44817-15360": {
-      "x": 128,
+      "x": 384,
       "y": 2944,
       "type": 29,
       "metasprite": "06:AF11",
@@ -6698,7 +6752,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44834-12288": {
-      "x": 256,
+      "x": 512,
       "y": 2944,
       "type": 29,
       "metasprite": "06:AF22",
@@ -6734,7 +6788,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44834-12800": {
-      "x": 384,
+      "x": 640,
       "y": 2944,
       "type": 29,
       "metasprite": "06:AF22",
@@ -6770,7 +6824,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44834-15360": {
-      "x": 512,
+      "x": 768,
       "y": 2944,
       "type": 29,
       "metasprite": "06:AF22",
@@ -6806,7 +6860,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44885-12288": {
-      "x": 640,
+      "x": 896,
       "y": 2944,
       "type": 29,
       "metasprite": "06:AF55",
@@ -6824,8 +6878,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44885-12800": {
-      "x": 768,
-      "y": 2944,
+      "x": 0,
+      "y": 3072,
       "type": 29,
       "metasprite": "06:AF55",
       "attr": 12800,
@@ -6842,8 +6896,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44885-15360": {
-      "x": 896,
-      "y": 2944,
+      "x": 128,
+      "y": 3072,
       "type": 29,
       "metasprite": "06:AF55",
       "attr": 15360,
@@ -6860,7 +6914,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-44885-15872": {
-      "x": 0,
+      "x": 256,
       "y": 3072,
       "type": 29,
       "metasprite": "06:AF55",
@@ -6878,7 +6932,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45000-12288": {
-      "x": 128,
+      "x": 384,
       "y": 3072,
       "type": 29,
       "metasprite": "06:AFC8",
@@ -6914,7 +6968,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45000-12800": {
-      "x": 256,
+      "x": 512,
       "y": 3072,
       "type": 29,
       "metasprite": "06:AFC8",
@@ -6950,7 +7004,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45000-15360": {
-      "x": 384,
+      "x": 640,
       "y": 3072,
       "type": 29,
       "metasprite": "06:AFC8",
@@ -6986,7 +7040,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45017-12288": {
-      "x": 512,
+      "x": 768,
       "y": 3072,
       "type": 29,
       "metasprite": "06:AFD9",
@@ -7022,7 +7076,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45017-15360": {
-      "x": 640,
+      "x": 896,
       "y": 3072,
       "type": 29,
       "metasprite": "06:AFD9",
@@ -7058,8 +7112,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45034-12288": {
-      "x": 768,
-      "y": 3072,
+      "x": 0,
+      "y": 3200,
       "type": 29,
       "metasprite": "06:AFEA",
       "attr": 12288,
@@ -7094,8 +7148,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45034-15360": {
-      "x": 896,
-      "y": 3072,
+      "x": 128,
+      "y": 3200,
       "type": 29,
       "metasprite": "06:AFEA",
       "attr": 15360,
@@ -7130,7 +7184,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45034-15872": {
-      "x": 0,
+      "x": 256,
       "y": 3200,
       "type": 29,
       "metasprite": "06:AFEA",
@@ -7166,7 +7220,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45051-12288": {
-      "x": 128,
+      "x": 384,
       "y": 3200,
       "type": 29,
       "metasprite": "06:AFFB",
@@ -7202,7 +7256,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45051-12800": {
-      "x": 256,
+      "x": 512,
       "y": 3200,
       "type": 29,
       "metasprite": "06:AFFB",
@@ -7238,7 +7292,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45051-15360": {
-      "x": 384,
+      "x": 640,
       "y": 3200,
       "type": 29,
       "metasprite": "06:AFFB",
@@ -7274,7 +7328,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45114-12288": {
-      "x": 512,
+      "x": 768,
       "y": 3200,
       "type": 29,
       "metasprite": "06:B03A",
@@ -7310,7 +7364,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45114-12800": {
-      "x": 640,
+      "x": 896,
       "y": 3200,
       "type": 29,
       "metasprite": "06:B03A",
@@ -7346,8 +7400,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45114-15360": {
-      "x": 768,
-      "y": 3200,
+      "x": 0,
+      "y": 3328,
       "type": 29,
       "metasprite": "06:B03A",
       "attr": 15360,
@@ -7382,8 +7436,8 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45114-15872": {
-      "x": 896,
-      "y": 3200,
+      "x": 128,
+      "y": 3328,
       "type": 29,
       "metasprite": "06:B03A",
       "attr": 15872,
@@ -7418,7 +7472,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45131-12288": {
-      "x": 0,
+      "x": 256,
       "y": 3328,
       "type": 29,
       "metasprite": "06:B04B",
@@ -7454,7 +7508,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45131-12800": {
-      "x": 128,
+      "x": 384,
       "y": 3328,
       "type": 29,
       "metasprite": "06:B04B",
@@ -7490,7 +7544,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "29-45131-15872": {
-      "x": 256,
+      "x": 512,
       "y": 3328,
       "type": 29,
       "metasprite": "06:B04B",
@@ -7526,7 +7580,7 @@
       "cgramSha256": "dc3e1742980e8d559449db1d3dc4a5af79b9a0ea5826b87cb5ed638377af70aa"
     },
     "30-45923-14336": {
-      "x": 384,
+      "x": 640,
       "y": 3328,
       "type": 30,
       "metasprite": "06:B363",
@@ -7788,7 +7842,9 @@
     ],
     "16": [
       "16-45547-13312",
-      "16-45547-13312"
+      "16-46078-15872",
+      "16-46083-15872",
+      "16-46088-15872"
     ],
     "22": [
       "22-46093-15872"

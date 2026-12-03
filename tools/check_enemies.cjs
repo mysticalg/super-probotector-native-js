@@ -15,10 +15,11 @@ for(const {setup,frames,patches=[],appliedTiles=[]}of reference.scenes) {
   for(const native of appliedTiles)assert.deepEqual(turretArt.frames[native.pointer].tileWords,native.words,`${setup.name}: original PPU turret tiles $${native.pointer.toString(16)}`);
   const physics=new Physics(terrain),engine=new Encounters(data,terrain,physics);
   engine.eventIndex=terrain.events.length;
-  engine.allocate(setup.type,0x300,0x340,{x:setup.x,y:setup.y,param:setup.parameter||0});
+  const slot=setup.slot||0x300;
+  engine.allocate(setup.type,slot,slot+64,{x:setup.x,y:setup.y,param:setup.parameter||0});
   for(const [index,f]of frames.entries()) {
     physics.x=f.scroll+f.player.x;physics.y=f.player.y;
-    if(index===setup.hitAt)engine.actors.get(0x300).hp=-1;
+    if(index===setup.hitAt)engine.actors.get(slot).hp=-1;
     engine.step({camera:f.scroll,player:{...f.player},phase:f.phase,random:f.random});
     assert.deepEqual(engine.patches.map(p=>({frame:index,address:p.address,pointer:p.pointer,count:16})),
       patches.filter(p=>p.frame===index),`${setup.name} frame ${index} background commands`);
@@ -36,4 +37,4 @@ for(const {setup,frames,patches=[],appliedTiles=[]}of reference.scenes) {
     }
   }
 }
-console.log(`${compared} actor states match controlled original-ROM dog/sniper/turret/wall-ambush fixtures, including bullets, defeat and background commands.`);
+console.log(`${compared} actor states match controlled original-ROM car/dog/sniper/turret/wall-ambush fixtures, including debris, bullets, defeat and background commands.`);

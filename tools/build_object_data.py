@@ -52,7 +52,8 @@ def main():
     # $1D:ABAD uses this DB=$05 byte lookup after the hardware division.
     angles=list(rom[offset(0x05f6ad):offset(0x05f6ad)+256])
     data={'romSha256':EXPECTED,'tables':tables,'sequences':sequences,'metas':{str(k):sorted(set(v))for k,v in metas.items()},'enemyVectors':enemy_vectors,'angleLookup':angles,
-          'variants':[{'type':16,'meta':0xb1eb,'attr':0x3400,'sourceType':53}]}
+          'variants':[{'type':16,'meta':m,'attr':0x3e00,'sourceType':17}for m in sorted(set(tables['B1AD']))]+
+                     [{'type':16,'meta':0xb1eb,'attr':0x3400,'sourceType':53}]}
     (ROOT/'web/assets/stage1-object-data.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
     print('Original sequence records:',len(sequences),'tables:',len(tables))
 

@@ -122,6 +122,50 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
     assert.deepEqual(wallAmbush.missing,[]);assert.equal(wallAmbush.fragmentCount,6);
     assert.ok(wallAmbush.types.includes(53)&&wallAmbush.types.includes(10)&&wallAmbush.types.includes(24));
     assert.equal(wallAmbush.patch.pointer,0xafdf);
+    const barricadeStart=await page.evaluate(()=>{
+      start();stage1Encounters.eventIndex=stage1Terrain.events.length;
+      stage1Physics.camera=stage1Physics.renderCamera=2048;stage1Physics.x=2175;
+      stage1Physics.cameraLocked=true;stage1Encounters.camera=2048;stage1Encounters.stageMode=4;player.invuln=512;
+      stage1Encounters.allocate(4,0x900,0x940,{x:176,y:192});
+      keyboardKeys.add('arrowright');keyboardKeys.add('z');
+      for(let n=0;n<60;n++)update();draw();
+      return {centerHP:stage1Encounters.actors.get(0x8c0)?.hp,
+        bullets:[...stage1Encounters.actors.values()].some(a=>a.type===22),camera:stage1Physics.camera};
+    });
+    assert.ok(barricadeStart.centerHP<64);assert.ok(barricadeStart.bullets);assert.equal(barricadeStart.camera,2048);
+    await page.screenshot({path:path.join(values.output,'original-barricade-combat.png'),fullPage:true});
+    const barricadeClear=await page.evaluate(()=>{
+      const missing=new Set(),states=new Set();let releasedAt=-1;
+      for(let n=0;n<500;n++) {
+        update();
+        for(const a of stage1Encounters.actors.values()) {
+          if(a.type===4)states.add(a.state);
+          if(a.meta&&!stage1ActorMeta.frames[[a.type,a.meta,a.attr].join('-')])missing.add([a.type,a.meta,a.attr].join('-'));
+        }
+        for(const p of stage1Encounters.patches)if(!stage1TurretMeta.frames[p.pointer])missing.add(`background ${p.pointer}`);
+        if(!stage1Physics.cameraLocked&&releasedAt<0)releasedAt=n;
+        if(releasedAt>=0&&n-releasedAt>=20)break;
+      }
+      keyboardKeys.clear();draw();
+      return {missing:[...missing],states:[...states],remaining:[...stage1Encounters.actors.values()].filter(a=>[4,20,21].includes(a.type)).length,
+        camera:stage1Physics.camera,locked:stage1Physics.cameraLocked,stageMode:stage1Encounters.stageMode};
+    });
+    assert.deepEqual(barricadeClear.missing,[]);assert.equal(barricadeClear.remaining,0);
+    assert.equal(barricadeClear.locked,false);assert.equal(barricadeClear.stageMode,1);assert.ok(barricadeClear.camera>2048);
+    assert.ok(barricadeClear.states.includes(5));
+    await page.screenshot({path:path.join(values.output,'original-barricade-cleared.png'),fullPage:true});
+    const ducking=[];
+    for(const crouch of [false,true]) {
+      const result=await page.evaluate(crouch=>{
+        start();stage1Encounters.eventIndex=stage1Terrain.events.length;
+        stage1Encounters.allocate(24,0x740,0x780,{x:100,y:184,vx:-2,vy:0,state:1,flags:0x180f,width:8,height:-8,meta:0xaf55,attr:0x3000});
+        if(crouch)keyboardKeys.add('arrowdown');for(let n=0;n<40;n++)update();keyboardKeys.clear();
+        return {crouch,lifeMode:stage1Physics.lifeMode,lives,top:stage1Physics.contact.bounds.top};
+      },crouch);
+      ducking.push(result);
+    }
+    assert.notEqual(ducking[0].lifeMode,0,'Low bullet damages standing player');
+    assert.equal(ducking[1].lifeMode,0,'Native crouched body clears low turret bullet');assert.equal(ducking[1].lives,3);
     // Natural Right input in the actual browser integration: no fixture actors,
     // protected player, injected RNG or reference state supplied to the game.
     const naturalContact=await page.evaluate(()=>{
@@ -149,9 +193,9 @@ const {chromium}=createRequire(path.resolve(values.modules,'package.json'))('pla
     assert.equal(await page.evaluate(()=>lives),3);
     assert.deepEqual(errors,[]);
     const report={environment:{url:values.url,viewport:[1000,1150],browser:'Playwright Chromium',browserPlugin:'not available'},
-      opening:opening.state,weapons,pickup,enemies,turretOpen,turretDefeat,wallAmbush,naturalContact:{frames:naturalContact.length,reference:'exact player fractions/camera/life/lives, no injected RNG'},death,respawn:respawn.life,retry:'passed',errors,
+      opening:opening.state,weapons,pickup,enemies,turretOpen,turretDefeat,wallAmbush,barricadeStart,barricadeClear,ducking,naturalContact:{frames:naturalContact.length,reference:'exact player fractions/camera/life/lives, no injected RNG'},death,respawn:respawn.life,retry:'passed',errors,
       limits:'Opening combat and isolated equip/pickup fixtures; no end-to-end Stage 1 completion claim.'};
     fs.writeFileSync(path.join(values.output,'combat-checks.json'),JSON.stringify(report,null,2)+'\n');
-    console.log(JSON.stringify({openingScroll:opening.state.scroll,weapons,pickup,enemies,turretDefeat,wallAmbush,naturalContactFrames:naturalContact.length,death,respawn:respawn.life,retry:'passed',errors},null,2));
+    console.log(JSON.stringify({openingScroll:opening.state.scroll,weapons,pickup,enemies,turretDefeat,wallAmbush,barricadeStart,barricadeClear,ducking,naturalContactFrames:naturalContact.length,death,respawn:respawn.life,retry:'passed',errors},null,2));
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

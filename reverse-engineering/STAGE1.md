@@ -6,13 +6,15 @@ The requested outcome is playable Stage 1 through its actual end boss and clear 
 
 ## Current milestone — incomplete
 
-The browser now uses a native terrain/movement module translated from the European ROM. It replaces the flat floor, guessed movement speed/gravity, and automatic scrolling. A controller-only reference verifies 491 frames of world X/Y including exact fractional positions: walking before first car contact (174), standing jump (91), running jump (161), left movement (25), and crouch (40). Camera state and captured render scroll also matched during the investigation. This does not cover enemy contact, side/ceiling collision, climbing, hanging, or all terrain variants.
+The latest checkpoint includes the armed barricade (parent, guns, shots, damage, destruction and camera release), forced-scroll/lock controls, crouched/airborne hurt bounds and the original car destruction/debris path. The details and validation limits are recorded in the dated sections below. Event types still untranslated are 1, 2, 3, 6, 7, 9, 42, 43, 44, 47, 49, 51, 52 and 54. The Stage 1 end boss and actual clear are still absent.
+
+The browser uses a native terrain/movement module translated from the European ROM. It replaces the flat floor and guessed movement speed/gravity. A movement-only reference verifies 491 frames of world X/Y including exact fractional positions: walking before first car contact (174), standing jump (91), running jump (161), left movement (25), and crouch (40). Camera state and captured render scroll also matched during the investigation. Later references extend opening contact/death, but side/ceiling collision, climbing, hanging and all terrain variants remain incomplete or unverified.
 
 Terrain comes from foreground descriptors and the native tile-ID classification at `$00:CB9D-$00:CC55`; 924 initialized collision-buffer cells match captured WRAM. The foot dispatch at `$01:83A3` and `$01:94C2` was sampled over 882 class combinations. Actual movement uses right velocity `1+$6800/65536`, left velocity `-2+$97FF/65536`, jump velocity -6, and gravity 0.25 with terminal velocity 6. Jump-edge latency is retained. This supersedes the earlier approximate 1.5 speed / 0.1875 gravity notes.
 
 The asset extractor had assigned the Stage 1 descriptor streams incorrectly. The foreground pool is `$0A:B064` followed by `$0A:CDBC`; the background pool is `$0A:C13B`. All three match their captured destinations (`$5000`, `$7000`, `$B000`). The corrected scenery includes foreground parts omitted by the old extractor and uses the correct background descriptors. Foreground scrolling no longer wraps across the end of the extracted strip or draws a second, incorrectly sized source rectangle over the viewport. Background movement follows the observed 1:8 scroll relationship.
 
-The latest atlas has 211 original actor frames, expanded from captured frames using the animation pointers in translated routines. Metasprites are composited back to front to preserve native OAM priority, including the letters above pickup emblems. It includes carriers, the car, soldiers, snipers, dogs, debris, enemy shots and explosions. Art coverage does not establish behavior coverage: several pictured actor types still have no translated encounter implementation. The original temporary damage/fall/respawn response has been replaced by the controlled-reference life-state implementation described below; complete contact interactions remain open.
+The latest atlas has 214 original actor frames, expanded from captured frames using native metasprites and animation pointers. Metasprites are composited back to front to preserve native OAM priority, including pickup letters. It includes carriers, the car, soldiers, snipers, dogs, debris, enemy shots and explosions. Art coverage does not establish behavior coverage: several pictured actor types still have no translated encounter implementation. The original temporary damage/fall/respawn response has been replaced by the reference-checked life-state implementation described below; complete contact interactions remain open.
 
 The old clear-at-scroll-2600 shortcut was removed. There is currently no implemented end-boss defeat/clear flow. Stage 1 is not complete and the playtest must continue to say so.
 
@@ -135,4 +137,24 @@ The opening car separation now uses the cached player bounds from before movemen
 ```powershell
 node tools/check_contact.cjs
 node tools/capture_contact_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> --output <contact-reference.json>
+```
+
+## Barricade, body bounds and car destruction — 2026-12-03
+
+Event type 4 translates the armed barricade at `$01:C2F7-$C514`. Its fixed component slots contain the center target (type 20) and two guns (21), with their native hit counters. The guns cycle their original background descriptors, emit type-22 shots with native acceleration, and have a separate defeat/effect path. Depleting the center starts the native seven-step destruction script, removes the components and releases the camera. This is a barricade defeat, **not the Stage 1 clear**. The background extractor now supplies 33 original frame/strip definitions for turrets, broken walls, barricade guns and destruction. It decodes native foreground descriptors and palettes; the compositor applies transparent pixels as replacement background data.
+
+Event 5 enables forced scrolling, and event 8 rounds to the native page boundary, locks the camera and enters stage-camera mode 4. The rounding preserves native screen coordinates while adjusting the browser's stored world coordinate. Forced scrolling also continues through life states. The controlled references check **4,181 barricade actor states**, including gun and center defeat fixtures, exact native background command destinations/source pointers/counts, and **330 forced-scroll/lock frames**. Actors are injected at entry, unrelated events skipped, and the barricade player protected/repositioned. Negative component HP is injected at the documented frames. The browser separately damages the center using machine-gun fire, verifies emitted shots and original frames, completes the destruction and moves forward after the camera unlocks. That fixture arranges the encounter and protects the player; it does not prove natural traversal to either barricade. Arena collision-buffer changes, screen shake/palette-flash effects and every approach/transition still require further comparison.
+
+The cached player hurt box now distinguishes standing (top Y−35), stationary crouch (top Y−14), and aerial rotation (top Y−40, bottom Y−13), retaining native transition timing. **150 natural-input cached-bound frames** cover standing/up, crouch/release, diagonal walking, jump and running jump. Browser fixtures show a low turret bullet damages the standing player and passes over the crouched player. This covers these ordinary poses; other special poses are not established by that comparison.
+
+A normal-input pilot exposed missing car-debris renderer entries. Their original metasprites/palette are now extracted from the captured car graphics state. The car destruction also uses the native random explosion positions, decreasing bounce velocity and final blink. Ordinary actor slots update before the two solid slots, matching `$00:E8EF` then `$00:E8E4`; offscreen terrain probes honor the loaded right edge of the 33-column collision buffer. The expanded controlled enemy suite checks **3,933 actor states**, adding the car body, five fragments and explosions. The earlier 1,329 opening actor states and the complete 480-frame natural opening browser replay remain passing.
+
+The input-only pilot after the art fix observed no missing actor frames through scroll 1457, then lost its three lives. It provides no successful natural barricade traversal or full-stage evidence. Remaining scope includes the vehicle/later encounters, mid-stage set pieces, bomb activation, all natural weapon acquisitions, special traversal, full collision/target behavior, display update cadence, and the end boss/actual clear. The goal remains incomplete.
+
+```powershell
+node tools/check_barricade.cjs
+node tools/check_player_bounds.cjs
+node tools/check_enemies.cjs
+node tools/capture_barricade_reference.cjs --rom <ROM> --snesjs <SnesJs-checkout> --output <barricade-reference.json>
+node tools/capture_player_bounds.cjs --rom <ROM> --snesjs <SnesJs-checkout> --output <bounds-reference.json>
 ```

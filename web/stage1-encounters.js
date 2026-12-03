@@ -3,14 +3,19 @@
 (function(root) {
   'use strict';
   const s16=n=>n&32768?n-65536:n;
+  const updateSlots=[...Array.from({length:31},(_,n)=>0x300+n*64),0x280,0x2c0];
   function actor(slot,type,x=0,y=0,param=0) {
     return {slot,type,x,y,param,state:0,meta:0,attr:0,flags:0,hp:0,face:0,
       vx:0,vy:0,seq:0,timer:0,wait:0,aux:0,extra:0,width:0,height:0,contact:false,hit:false};
   }
   class Stage1Encounters {
     constructor(data,terrain,physics,difficulty=1) { this.data=data;this.terrain=terrain;this.physics=physics;this.difficulty=difficulty;this.reset(); }
-    reset() { this.actors=new Map();this.eventIndex=0;this.camera=0;this.phase=632;this.pendingTypes=new Set();this.pickups=[];this.damagePlayer=false;this.score=0;this.rngX=57077;this.rngY=34174;this.patches=[];this.backgrounds=new Map(); }
+    reset() { this.actors=new Map();this.eventIndex=0;this.camera=0;this.phase=632;this.pendingTypes=new Set();this.pickups=[];this.damagePlayer=false;this.score=0;this.rngX=57077;this.rngY=34174;this.patches=[];this.backgrounds=new Map();this.stageMode=1; }
     table(name,i=0) { return this.data.tables[name][i]; }
+    terrainAt(x,y) { // The native streaming buffer has loaded 33 tile columns.
+      if(x>=(this.camera&~7)+264)return 0;
+      return this.physics.terrain(x,y);
+    }
     allocate(type,start=0x300,end=0x780,props={}) {
       for(let slot=start;slot<end;slot+=64)if(!this.actors.has(slot)) {
         const a=Object.assign(actor(slot,type),props);this.actors.set(slot,a);return a;
@@ -45,7 +50,7 @@
     }
     overlap(a,player) {
       const x=Math.floor(a.x),y=Math.floor(a.y);
-      const b=player.bounds||{left:player.x,right:player.x+6,bottom:player.y,top:player.y-36};
+      const b=player.bounds||{left:player.x,right:player.x+6,bottom:player.y,top:player.y-35};
       return b.right>=x && b.left<=x+a.width && b.bottom>y+a.height && b.top<y;
     }
     carrier(a,player) { // $01:C60A-$C822
@@ -67,7 +72,7 @@
       if(a.wait<48&&!(this.phase&1))a.meta=0;
       else a.meta=this.table('B18F',a.param);
       if(a.vy>=0) {
-        const left=this.physics.terrain(a.x+this.camera,a.y),right=this.physics.terrain(a.x+16+this.camera,a.y);
+        const left=this.terrainAt(a.x+this.camera,a.y),right=this.terrainAt(a.x+16+this.camera,a.y);
         if(left&0x807e&&right&0x807e){a.y=Math.floor(a.y)&~7;a.vy=0;}
       }
       a.vy+=.125;
@@ -84,15 +89,16 @@
       if(a.state===1) {
         this.solidActors(a);
         if(a.hp>=0)return;
-        Object.assign(a,{state:2,flags:3,meta:0xb3c1,seq:0,vx:-.5,vy:-5,wait:96});
+        Object.assign(a,{state:2,flags:3,meta:0xb3c1,backupMeta:0xb3c1,seq:0,vx:-.5,vy:-5,aux:-5,wait:96});
         const metas=this.data.tables.B1AD,ys=this.data.tables.B1B9,xs=this.data.tables.B1C5;
         for(let n=5;n>0;n--)this.allocate(16,0x300,0x780,{x:a.x,y:a.y,meta:metas[n],backupMeta:metas[n],attr:0x3e00,flags:3,vx:s16(xs[n]),vy:s16(ys[n]),aux:s16(ys[n]),wait:64});
         return;
       }
-      if(!--a.wait){a.remove=true;return;}
-      if((this.phase&1)===0)this.effect(a.x,a.y,0xc527);
-      if(a.vy>=0&&this.physics.terrain(a.x+this.camera,a.y)) { a.y=Math.floor(a.y)&~7;a.vy=-4;a.vx=0; }
-      a.vy+=.15625;
+      if(!(this.phase&1)) {
+        const effect=this.effect(Math.floor(a.x)+(this.random[0]&63),Math.floor(a.y)-(this.random[1]&31)-1,0xc527);
+        if(effect)effect.vy=-1;
+      }
+      this.debris(a);
     }
     generator(a) { // $01:BBDD, normal difficulty timer tables.
       if(!a.state){a.wait=64;a.aux=128;a.state=1;}
@@ -183,7 +189,7 @@
     }
     grenade(a) { // $01:CBA0-$CC0D
       if(!a.state){a.attr=0x3000;a.flags=0x180d;a.width=8;a.height=-8;this.sequence(a,0xb295);a.state=1;return;}
-      if(a.contact||this.physics.terrain(a.x+this.camera,a.y)&0x2000) {
+      if(a.contact||this.terrainAt(a.x+this.camera,a.y)&0x2000) {
         a.type=29;a.attr=0x3200;a.flags=3;a.vx=a.vy=0;this.sequence(a,0xc527);return;
       }
       const next=a.vy+.25;
@@ -308,12 +314,64 @@
     debris(a) { // $01:C973-$C9BD, native blink and terrain bounce.
       if(!--a.wait){a.remove=true;return;}
       if(a.wait<16)a.meta=(this.phase&1)?a.backupMeta:0;
-      if(Math.floor(a.vy)>=0&&this.physics.terrain(a.x+this.camera,a.y)) {
+      if(Math.floor(a.vy)>=0&&this.terrainAt(a.x+this.camera,a.y)) {
         a.y=Math.floor(a.y)&~7;a.vy=0;
         if(!a.aux)return;
         a.aux++;a.vy=a.aux;
       }
       a.vy+=.15625;
+    }
+    patchAt(address,pointer) {
+      const localX=(address&31)*8+(address&1024?256:0),localY=((address&1023)>>5)*8;
+      const worldX=(this.camera&~511)+localX;
+      this.patches.push({address,pointer,worldX,y:localY});
+    }
+    barricade(a) { // $01:C2F7-$C514
+      if(!a.state){a.flags=0x41;a.width=96;a.height=-240;a.state=1;return;}
+      this.solidActors(a);
+      if(a.state===1) {
+        if(this.stageMode!==4)return;
+        this.allocate(20,0x8c0,0x900,{x:192,y:176,width:16,height:-16,hp:64,flags:0x4010});
+        for(const [slot,x,wait,address,idle,fire,dead]of [[0x840,168,0,0x4194,0x7480,0x7560,0x7600],[0x880,200,24,0x4198,0x74a0,0x75e0,0x7620]])
+          this.allocate(21,slot,slot+64,{x,y:128,width:16,height:-16,hp:40,flags:0x4010,wait,address,idle,fire,dead});
+        a.state=2;return;
+      }
+      if(a.state===2) {
+        if(this.actors.get(0x8c0)?.hp<0){for(const slot of [0x840,0x880,0x8c0]){const child=this.actors.get(slot);if(child)child.flags=0x8000;}a.state=3;}
+        return;
+      }
+      if(a.state===3) {a.scriptPointer=0xb0b1;a.state=4;for(const child of this.actors.values())if(child.type===23)child.hp=-1;return;}
+      if(a.state===4){if(!(this.phase&15))a.state=5;return;}
+      if(!(this.phase&1)) {
+        const effect=this.effect(160+(this.random[0]&127),216-(this.random[1]&7)-1,0xc4df);
+        if(effect){effect.vy=-3;if(effect.slot===0x300)effect.x++;}
+      }
+      const phase=this.phase&15;
+      if(phase>=1&&phase<=3) {
+        this.patchAt(0x4114+(phase-1)*256,a.scriptPointer+[0,0,12,24][phase]);
+        if(phase===2){a.scriptPointer+=30;if(a.scriptPointer>=0xb183){a.remove=true;this.stageMode=1;this.physics.cameraLocked=false;}}
+      }
+    }
+    barricadeGun(a) { // $01:C524-$C5DE
+      if(a.state) {
+        if(!(this.phase&3)) {
+          const effect=this.effect(Math.floor(a.x)+(this.random[0]&15),Math.floor(a.y)-(this.random[1]&15)-1);
+          if(effect){effect.vy=-1;if(!--a.wait)a.remove=true;}
+        }
+        return;
+      }
+      if(a.hp<0){a.state=1;a.wait=8;this.patchAt(a.address,a.dead);return;}
+      a.wait++;
+      if(a.wait===40){a.wait=0;this.patchAt(a.address,a.idle);}
+      else if(a.wait===32) {
+        const projectile=this.allocate(22,0x3c0,0x780,{x:Math.floor(a.x)-8,y:Math.floor(a.y)-7,
+          vx:(this.random[0]&1)-2+.25,vy:-1,flags:0x180f,meta:0xb40d,attr:0x3e00,width:8,height:-8});
+        if(projectile)this.patchAt(a.address,a.fire);
+      }
+    }
+    barricadeShot(a) { // $01:C5DF-$C609
+      if(!a.contact){a.vy+=.125;if(a.y<200)return;}
+      a.vy=-1+(a.vy-Math.floor(a.vy));a.vx=0;a.type=29;a.flags=3;a.meta=0xaea0;a.attr=0x3200;a.face=0;this.sequence(a,0xc527);
     }
     step({camera=0,player={x:56,y:200,flags:1},random=null,phase=null}={}) {
       const delta=camera-this.camera;this.camera=camera;this.phase=phase??this.phase+1;
@@ -324,12 +382,13 @@
       this.pickups=[];this.damagePlayer=false;this.patches=[];
       while(this.eventIndex<this.terrain.events.length&&this.terrain.events[this.eventIndex].trigger<=camera) {
         const event=this.terrain.events[this.eventIndex];
-        if(![11,13,15,17,18,23,30,53].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
+        if(![4,5,8,11,13,15,17,18,23,30,53].includes(event.type)){this.pendingTypes.add(event.type);this.eventIndex++;continue;}
         const a=this.allocate(event.type,event.slotStart,event.slotEnd,{x:event.spawnX+camera-event.trigger,y:event.spawnY,param:event.parameter,spawnWorldX:event.trigger+event.spawnX});
         if(!a)break;
         this.eventIndex++;
       }
-      for(let slot=0x280;slot<0xac0;slot+=64) {
+      // $00:E8EF updates ordinary actors before $00:E8E4's two solid slots.
+      for(const slot of updateSlots) {
         const a=this.actors.get(slot);if(!a)continue;
         if(a.flags&0x8000){this.actors.delete(slot);continue;}
         if(a.flags&1){a.x+=a.vx-delta;a.y+=a.vy;}
@@ -348,6 +407,17 @@
         else if(a.type===30)this.dog(a,player);
         else if(a.type===13)this.turret(a);
         else if(a.type===53)this.ambush(a);
+        else if(a.type===4)this.barricade(a);
+        else if(a.type===21)this.barricadeGun(a);
+        else if(a.type===22)this.barricadeShot(a);
+        else if(a.type===5){this.physics.autoScroll=true;a.remove=true;}
+        else if(a.type===8){
+          const snapped=(this.camera+128)&~255,shift=snapped-this.camera;
+          this.physics.autoScroll=false;this.physics.cameraLocked=true;this.physics.camera=snapped;this.physics.x+=shift;
+          if(this.physics.contact)this.physics.contact.worldX+=shift;
+          this.camera=snapped;player.worldX=this.physics.x;player.x=Math.floor(this.physics.x)-snapped;
+          this.stageMode=4;a.remove=true;
+        }
         else if(a.type===24) { // $01:CFDA, palette cycle and deferred contact removal.
           if(!a.state){a.flags=0x180f;a.width=8;a.height=-8;a.seq=0;a.meta=0xaf55;a.state=1;}
           else if(a.contact){a.flags=0x8000;a.remove=true;}
@@ -358,12 +428,12 @@
         else if(a.type===16)this.debris(a);
         if(a.remove)this.actors.delete(slot);
       }
-      for(const a of this.actors.values())if(a.type===17&&a.state===1)this.solidPlayer(a);
+      for(const a of this.actors.values())if(a.type===17&&a.state===1||a.type===4&&a.state>=1)this.solidPlayer(a);
       const old=this.random[0];this.rngX=(old<<1)&65535;this.rngY=((this.random[1]<<1)|(old>>>15))&65535;
       if(!(old&32768)){this.rngX^=0x2125;this.rngY^=0x1010;}
       return {actors:[...this.actors.values()],pickups:this.pickups,patches:this.patches,damagePlayer:this.damagePlayer,pendingTypes:[...this.pendingTypes]};
     }
-    get targets() { return [...this.actors.values()].filter(a=>(a.flags&0x10)&&a.hp>=0); }
+    get targets() { const order=slot=>slot<0x300?slot+0x1000:slot;return [...this.actors.values()].filter(a=>(a.flags&0x10)&&a.hp>=0).sort((a,b)=>order(a.slot)-order(b.slot)); }
   }
   root.Stage1Encounters=Stage1Encounters;
   if(typeof module!=='undefined')module.exports=Stage1Encounters;

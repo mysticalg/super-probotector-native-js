@@ -2,7 +2,7 @@ const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 const stage3ScrollPreview = new URLSearchParams(location.search).get('preview') === 'stage3-scroll';
-const assetVersion='ambush-1';
+const assetVersion='barricade-1';
 const stage1Layer=document.createElement('canvas');stage1Layer.width=256;stage1Layer.height=224;
 const stage1LayerCtx=stage1Layer.getContext('2d');stage1LayerCtx.imageSmoothingEnabled=false;
 let stage1TurretMeta=null;
@@ -332,7 +332,7 @@ function update() {
   weaponDraws = stage1Weapons.step({ id: weapon, fire: keys.has('z') || keys.has('b'), player,
     canFire:stage1Physics.lifeMode<7,horizontal: dx, vertical: dy, targets: stage1Encounters.targets });
   shots = stage1Weapons.slots.filter(p => p.type).map(p => ({x:p.x,y:p.y,dx:p.vx,dy:p.vy,type:p.type}));
-  const encounter = stage1Encounters.step({camera:movement.camera,player:Object.assign(player,{flags:movement.hidden?0:stage1Physics.lifeMode>=7?0x8000:player.invuln?3:1}),
+  const encounter = stage1Encounters.step({camera:movement.camera,player:Object.assign(player,{bounds:stage1Physics.contact?.bounds,flags:movement.hidden?0:stage1Physics.lifeMode>=7?0x8000:player.invuln?3:1}),
     random:stage1Weapons.randomForActors,phase:stage1Weapons.phase-1});
   enemies=encounter.actors;
   for(const pickup of encounter.pickups) {

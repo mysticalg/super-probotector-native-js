@@ -10,6 +10,7 @@ const initial=r.save(),m=r.snes.ram,w=r.word;
 function put(a,n){m[a]=n&255;m[a+1]=(n>>>8)&255;}
 const scenes=[];
 for(const setup of [
+  {name:'car-destroy',type:17,slot:0x280,x:180,y:208,playerX:56,playerY:200,frames:150,hitAt:20},
   {name:'wall-ambush',type:53,x:200,y:152,parameter:8,playerX:56,playerY:200,frames:140},
   {name:'turret-fire',type:13,x:180,y:200,parameter:0,playerX:56,playerY:200,frames:240},
   {name:'turret-destroy',type:13,x:180,y:200,parameter:0,playerX:56,playerY:200,frames:100,hitAt:60},
@@ -24,7 +25,7 @@ for(const setup of [
   r.restore(initial);m.fill(0,0x280,0xac0);
   // Skip the current page's event records; all fixtures remain on page zero.
   put(0x1602,require('../web/assets/stage1-terrain.json').events.filter(e=>e.page===0).length*10);
-  const slot=0x300;put(slot+16,setup.type);put(slot+10,setup.x);put(slot+14,setup.y);put(slot+58,setup.parameter||0);
+  const slot=setup.slot||0x300;put(slot+16,setup.type);put(slot+10,setup.x);put(slot+14,setup.y);put(slot+58,setup.parameter||0);
   const frames=[],patches=[],appliedTiles=[],seenPatches=new Set();let random=[],bounds,phase;
   r.hook(c=>{if(r.pc===0xfe1a)patches.push({frame:frames.length,address:c.br[0],pointer:c.br[2],count:w(8)});
     if(r.pc===0xe8ef){random=[w(0xe8),w(0xea)];phase=w(0x78);
